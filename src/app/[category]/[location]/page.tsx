@@ -33,6 +33,8 @@ import { resolveListingCopy } from "@/server/content/listing-copy";
 import { withSeoDefaults } from "@/lib/ui/meta-defaults";
 import { getPaths } from "@/server/urls/service";
 import { fallbackLanding, mergeLanding, visibleHeading, type LandingCopy } from "@/lib/seo/landing";
+import { cityGuide, type CityGuideInput } from "@/lib/seo/city-guide";
+import { isTopCity } from "@/lib/seo/top-cities";
 import { isCityAlias } from "@/lib/seo/district-alias";
 import { SubcategoryChips } from "../SubcategoryChips";
 import { loadCardWidth } from "@/server/listings/card-width";
@@ -57,9 +59,10 @@ export const revalidate = 300;
 
 function landingFor(
   site: { name?: string; landings?: Record<string, Partial<LandingCopy>> },
-  input: { category: string; city: string; count: number; indexable?: boolean; districts?: string[]; updated?: string; sampleNote?: string },
+  input: { category: string; city: string; count: number; indexable?: boolean; districts?: string[]; updated?: string; sampleNote?: string; guide?: CityGuideInput | null },
 ) {
-  const fallback = fallbackLanding({ ...input, site: site.name });
+  // H23.1: a top city has its own written guide; other places keep the short fallback copy.
+  const fallback = input.guide ? cityGuide({ ...input.guide, count: input.count, site: site.name }) : fallbackLanding({ ...input, site: site.name });
   return mergeLanding(fallback, site.landings?.[`${input.category.toLowerCase()}|${input.city.toLowerCase()}`]);
 }
 
@@ -74,6 +77,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   ]);
   if (!cat || !loc) return {};
   const hubMin = hubMinimum(await getIndexing(), cat, loc.slug || location);
+  const top = loc.kind !== "state" && isTopCity(loc.slug || location);
   const feed = await getFeed(
     loc.kind === "state"
       ? { categorySlug: category, stateSlug: location }
@@ -93,8 +97,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     category: cat.name || category,
     city: loc.name || location,
     count: feed.realTotal,
-    indexable: !!isHubOn(hubMin) && feed.realTotal > 0,
+    indexable: !!isHubOn(hubMin) && (feed.realTotal > 0 || top),
     sampleNote: await sampleNoteText(),
+    guide: top ? { categorySlug: cat.slug || category, category: cat.name || category, city: loc.name || location, citySlug: loc.slug || location, state: prettyPlace(loc.stateSlug) || undefined } : null,
   });
   const resolved =
     (site as { listingCopySource?: string }).listingCopySource === "content"
@@ -106,7 +111,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
           place: loc.name || location,
           state: String(vars.state ?? ""),
           count: feed.realTotal,
-          indexable: !!isHubOn(hubMin) && feed.realTotal > 0,
+          indexable: !!isHubOn(hubMin) && (feed.realTotal > 0 || top),
           mode: "content",
         })
       : null;
@@ -116,8 +121,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // H17.3: page 2 and later say so in the title (and in the heading below).
   const title = pagedText(baseTitle, pageNo);
   const filtered = activeFilterKeys(sp).length > 0;
-  // H18.2: indexed only with at least one REAL ad (sample ads do not count); the Indexing switches still turn a hub off.
-  const thin = !isHubOn(hubMin) || feed.realTotal < 1;
+  // H18.2: indexed only with at least one REAL ad (sample ads do not count); H23.1: the top 100 cities are indexed anyway.
+  const thin = !isHubOn(hubMin) || (feed.realTotal < 1 && !top);
   const clean = placePath(cat.slug || category, loc.slug || location);
   const suffix = listingCanonicalSuffix(sp, pageNo);
   // Filter URLs are noindex, follow, and their canonical is the clean page (see filter-seo.ts).
@@ -142,6 +147,7 @@ export default async function LocationPage({ params, searchParams }: Props) {
   const [cat, loc] = await Promise.all([getCategory(category), getLocationBySlug(location)]);
   if (!cat || !loc || (loc.kind !== "city" && loc.kind !== "state")) notFound();
   const hubMin = hubMinimum(await getIndexing(), cat, loc.slug || location);
+  const top = loc.kind !== "state" && isTopCity(loc.slug || location);
   if ((cat.slug && cat.slug !== category) || (loc.slug && loc.slug !== location)) {
     permanentRedirect(placePath(cat.slug || category, loc.slug || location));
   }
@@ -197,8 +203,9 @@ export default async function LocationPage({ params, searchParams }: Props) {
     category: cat.name || category,
     city: loc.name || location,
     count: feed.realTotal,
-    indexable: !!isHubOn(hubMin) && feed.realTotal > 0,
+    indexable: !!isHubOn(hubMin) && (feed.realTotal > 0 || top),
     sampleNote: await sampleNoteText(),
+    guide: top ? { categorySlug: cat.slug || category, category: cat.name || category, city: loc.name || location, citySlug: loc.slug || location, state: stateName, districts: districts.map((row) => row.name || "").filter(Boolean).slice(0, 4) } : null,
     districts: districts.map((row) => row.name || "").filter(Boolean).slice(0, 3),
     updated: feed.items[0]?.publishedAt ? new Date(feed.items[0].publishedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : undefined,
   });
@@ -214,7 +221,7 @@ export default async function LocationPage({ params, searchParams }: Props) {
           place: loc.name || location,
           state: stateName,
           count: feed.realTotal,
-          indexable: !!isHubOn(hubMin) && feed.realTotal > 0,
+          indexable: !!isHubOn(hubMin) && (feed.realTotal > 0 || top),
           districts: districts.map((row) => row.name || "").filter(Boolean).slice(0, 3),
           updated: feed.items[0]?.publishedAt ? new Date(feed.items[0].publishedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : undefined,
           mode: "content",
@@ -280,7 +287,7 @@ export default async function LocationPage({ params, searchParams }: Props) {
       page={feed.page}
       pages={feed.pages}
       total={feed.total}
-      noindex={!isHubOn(hubMin) || feed.realTotal < 1 || page > 1 || (filtered && feed.total === 0)}
+      noindex={!isHubOn(hubMin) || (feed.realTotal < 1 && !top) || page > 1 || (filtered && feed.total === 0)}
       siblingLinks={siblingLinks}
       emptyNearby={siblings.slice(0, 6).map((c) => ({ href: placePath(cat.slug || category, c.slug || ""), label: c.name! }))}
       hideEmpty={feed.total === 0}
