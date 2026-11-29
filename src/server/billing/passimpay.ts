@@ -56,10 +56,16 @@ export function validOrderId(orderId: string) {
   return /^[A-Za-z0-9+/=\-:.,_]{1,64}$/.test(orderId);
 }
 
+/**
+ * H22.8 (Vedant, 29 Nov): the only coins the payment page offers, in this order, USDT TRC20 first. PassimPay ids from POST /v2/currencies:
+ * USDT TRC20, BTC, BTC BEP20, Litecoin, ETH ERC20, Ripple, USDT ERC20, USDC Base, USDT BEP20, USDC Solana.
+ */
+export const PAY_COIN_IDS = [71, 10, 201, 30, 20, 120, 70, 103, 72, 243] as const;
+
 /** Creates the hosted invoice (crypto only) for an amount in rupees and returns the page the buyer pays on. */
 export async function createInvoice(input: { orderId: string; amountInr: number }, fetchImpl: typeof fetch = fetch) {
   if (!validOrderId(input.orderId) || !(input.amountInr > 0)) throw new InternalError(NOT_AVAILABLE);
-  const data = await post<{ url?: string }>("createorder", { orderId: input.orderId, amount: input.amountInr.toFixed(2), symbol: "INR", type: 1 }, fetchImpl);
+  const data = await post<{ url?: string }>("createorder", { orderId: input.orderId, amount: input.amountInr.toFixed(2), symbol: "INR", type: 1, currencies: PAY_COIN_IDS.join(",") }, fetchImpl);
   if (!data.url || !/^https:\/\//.test(data.url)) throw new InternalError(NOT_AVAILABLE);
   return { url: data.url };
 }

@@ -99,6 +99,7 @@ type PaymentRow = {
   coin?: string;
   network?: string;
   credits?: number;
+  wallet?: "ad" | "call";
   returnTo?: string;
   expiresAt?: Date;
   outcome?: string;
@@ -244,6 +245,9 @@ async function passimpayInvoiceUrl(paymentId: string) {
   }
 }
 
+/** H22.8: how far from the price (as a share) a PassimPay "paid" invoice may read and still count as the full pack. */
+export const PAID_SHORTFALL_ALLOWED = 0.01;
+
 /**
  * H18.1: settles a pending PassimPay payment by asking PassimPay (orderStatus). Only "paid" adds credits, through the same
  * applyWebhook path as every other payment (idempotent: one credit per payment). A rupee amount below the price is not credited.
@@ -261,9 +265,15 @@ export async function settlePassimpay(paymentId: string, requestId: string): Pro
   const result = await orderStatus(row.providerRef);
   if (result.status === "wait") return lateCheck ? "failed" : "wait";
   if (result.status === "paid") {
-    if (result.currency === "INR" && result.amountPaid + 0.005 < row.amount) {
-      await audit.append({ actorId: null, actorType: "system", action: "recharge.passimpay_underpaid", targetType: "payment", targetId: paymentId, requestId, after: { amountPaid: result.amountPaid, amount: row.amount } });
-      return "wait";
+    // H22.8 (Vedant, 29 Nov): every paid invoice is credited, whatever amount arrived. PassimPay converts the coin back to rupees
+    // at its own rate, so a full payment can read a little under the price (999.35 for 1000): within 1% the whole pack is
+    // credited. Further off, under or over, the credits follow the rupees that arrived (rounded up), without the pack bonus.
+    const off = result.currency === "INR" && result.amountPaid > 0 && Math.abs(result.amountPaid - row.amount) > row.amount * PAID_SHORTFALL_ALLOWED;
+    if (off) {
+      const full = row.credits ?? 0;
+      const credits = Math.max(1, Math.ceil((full * result.amountPaid) / row.amount));
+      await Payment.updateOne({ _id: row._id, status: { $in: ["pending", "failed"] } }, { $set: { custom: true, credits, wallet: row.wallet ?? "ad" } });
+      await audit.append({ actorId: null, actorType: "system", action: "recharge.passimpay_amount_adjusted", targetType: "payment", targetId: paymentId, requestId, after: { amountPaid: result.amountPaid, amount: row.amount, credits } });
     }
     await applyWebhook({ eventId: `passimpay_${paymentId}`, status: "paid", providerRef: row.providerRef }, requestId);
     await Payment.updateOne({ _id: row._id, status: "paid" }, { $set: { outcome: "paid" } });
