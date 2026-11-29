@@ -99,3 +99,108 @@
 }
 .tkp .tkr-pack { padding: 10px 12px; gap: 2px; }
 .tkp .tkp-enough { font-size: 12px; line-height: 1.35; }
+
+/* H24.1: the Buy credits pop-up, redesigned. Computer: two panes, no scrolling. Phone: one bottom sheet. Crypto only, terms tick. */
+.tkr-sheet.is-v2 {
+  width: min(780px, 100%); padding: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr); border-radius: 24px; overflow: hidden auto;
+  scrollbar-width: none; box-shadow: 0 40px 100px rgba(17, 5, 32, 0.45);
+}
+.tkr-sheet.is-v2::-webkit-scrollbar { display: none; }
+.tkr-m-only { display: none; }
+.tkr-side { display: flex; flex-direction: column; gap: 18px; padding: 28px 22px; background: #2b1140; color: #fff; }
+.tkr-side-head h2 { margin: 0; font-size: 24px; line-height: 30px; font-weight: 800; color: #fff; }
+.tkr-side .tkr-rate { margin: 4px 0 0; font-size: 13px; color: #d9c6e9; }
+.tkr-wallets { display: flex; flex-direction: column; gap: 8px; }
+.tkr-wallet {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; padding: 0 14px; border-radius: 14px; text-align: left;
+  border: 1.5px solid rgba(255, 255, 255, 0.2); background: transparent; color: #efe4f7; font: inherit; cursor: pointer; transition: background 0.15s, color 0.15s;
+}
+.tkr-wallet:hover { border-color: rgba(255, 255, 255, 0.45); }
+.tkr-wallet[aria-selected="true"] { background: #fff; border-color: #fff; color: #2b1140; }
+.tkr-wallet-text { display: flex; flex-direction: column; gap: 2px; }
+.tkr-wallet-text strong { font-size: 14px; font-weight: 700; }
+.tkr-wallet-text span { font-size: 12px; font-weight: 500; opacity: 0.8; }
+.tkr-wallet-left { font-size: 13px; font-weight: 800; white-space: nowrap; }
+.tkr-side-note { margin: 0; font-size: 12.5px; line-height: 19px; color: #d9c6e9; }
+.tkr-trust { margin: auto 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 12.5px; font-weight: 600; color: #efe4f7; }
+.tkr-trust li { display: flex; align-items: center; gap: 8px; }
+.tkr-trust svg { flex: none; color: #f3a6c8; }
+.tkr-trust .tkr-link { color: #fff; font-weight: 700; }
+.tkr-main { position: relative; display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 24px 28px 22px; }
+.tkr-main > .tkr-x { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; margin: 0; background: #f6eff9; }
+.tkr-main > .tkr-x:hover { background: #eee2f5; }
+.tkr-main .tkr-short { margin: 0 44px 0 0; }
+.tkp.is-sheet { display: flex; flex-direction: column; gap: 14px; }
+.tks-label { margin: 4px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #7a5a98; }
+.tkp.is-sheet .tks-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.tks-tile {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 100px; padding: 15px 16px 13px; border-radius: 16px;
+  border: 2px solid #ecdff3; background: #fff; color: #1e0b38; font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.tks-tile:hover { border-color: #dcc3ea; }
+.tks-tile[aria-checked="true"] { border-color: #c2185b; background: #fff3f8; box-shadow: 0 0 0 4px rgba(194, 24, 91, 0.12); }
+.tks-tile .tkr-badge { top: -10px; left: 14px; right: auto; padding: 2px 10px; font-size: 11px; font-weight: 800; letter-spacing: 0.02em; }
+.tks-dot { position: absolute; top: 14px; right: 14px; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2px solid #dccbe8; background: #fff; color: #fff; display: flex; align-items: center; justify-content: center; }
+.tks-tile[aria-checked="true"] .tks-dot { background: #c2185b; border-color: #c2185b; }
+.tks-price { font-size: 24px; line-height: 28px; font-weight: 800; color: #1e0b38; white-space: nowrap; }
+.tks-credits { font-size: 13px; font-weight: 600; color: #5b3d7a; }
+.tks-free { margin-top: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #067a46; background: #e3f6ec; white-space: nowrap; }
+.tks-free.is-none { padding: 2px 0; color: #8a71a3; font-weight: 600; background: none; }
+.tks-use { margin: 0; padding: 10px 14px; border-radius: 12px; background: #faf5fd; font-size: 13px; line-height: 19px; color: #5b3d7a; }
+.tks-use strong { color: #1e0b38; }
+.tks-crypto { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-top: 12px; padding: 0 16px; border: 2px solid #c2185b; border-radius: 14px; background: #fff3f8; box-sizing: border-box; }
+.tkp.is-sheet .tks-crypto { margin-top: 0; }
+.tks-crypto-text { display: flex; flex-direction: column; gap: 1px; }
+.tks-crypto-text strong { font-size: 14px; font-weight: 800; color: #1e0b38; }
+.tks-crypto-text span { font-size: 12px; font-weight: 600; color: #7a5a98; }
+.tks-agree { display: flex; align-items: center; gap: 10px; min-height: 28px; margin-top: 10px; font-size: 13px; line-height: 18px; color: #5b3d7a; cursor: pointer; }
+.tkp.is-sheet .tks-agree { margin-top: 0; }
+.tks-agree input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #c2185b; cursor: pointer; }
+.tks-agree a { color: #c2185b; font-weight: 700; text-decoration: underline; }
+.tkp.is-sheet .tkr-pay {
+  display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; margin: 0; border-radius: 14px; background: #c2185b; font-size: 16px; font-weight: 800;
+  box-shadow: 0 10px 24px rgba(194, 24, 91, 0.3); transition: background 0.15s;
+}
+.tkp.is-sheet .tkr-pay:hover:not(:disabled) { background: #a8124f; }
+.tkp.is-sheet .tkr-pay:disabled { opacity: 1; background: #d9c2cf; box-shadow: none; cursor: not-allowed; }
+.tks-paynote { margin: -6px 0 0; text-align: center; font-size: 12px; color: #7a5a98; }
+.tkr-m-foot { margin: 0; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: #7a5a98; }
+@media (max-width: 767px) {
+  .tkr-sheet.is-v2 { grid-template-columns: minmax(0, 1fr); border-radius: 24px 24px 0 0; max-height: 100dvh; padding: 0; box-shadow: 0 -20px 60px rgba(17, 5, 32, 0.35); }
+  .tkr-m-only { display: inline; }
+  .tkr-m-foot.tkr-m-only { display: flex; }
+  .tkr-d-only { display: none; }
+  .tkr-side { position: relative; gap: 12px; padding: 20px 16px 0; background: #fff; color: #1e0b38; }
+  .tkr-side::before { content: ""; position: absolute; top: 8px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: #dccbe8; }
+  .tkr-side-head { padding-right: 52px; }
+  .tkr-side-head h2 { font-size: 21px; line-height: 26px; color: #1e0b38; }
+  .tkr-side .tkr-rate { margin-top: 2px; font-size: 12.5px; color: #7a5a98; }
+  .tkr-side > .tkr-x.tkr-m-only { display: flex; position: absolute; top: 16px; right: 12px; width: 44px; height: 44px; margin: 0; background: #f6eff9; }
+  .tkr-wallets { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: #f4ecf8; }
+  .tkr-wallet { justify-content: center; min-height: 44px; padding: 0 8px; border: 0; border-radius: 10px; color: #7a5a98; }
+  .tkr-wallet[aria-selected="true"] { background: #fff; color: #1e0b38; box-shadow: 0 2px 6px rgba(45, 18, 72, 0.14); }
+  .tkr-main { gap: 12px; padding: 12px 16px calc(20px + env(safe-area-inset-bottom)); }
+  .tkp.is-sheet { gap: 12px; }
+  .tks-label { display: none; }
+  .tkp.is-sheet .tks-tiles { gap: 10px; margin-top: 6px; }
+  .tks-tile { min-height: 88px; padding: 13px 12px 11px; border-radius: 14px; }
+  .tks-crypto { min-height: 48px; }
+  .tkp.is-sheet .tkr-pay { min-height: 50px; }
+  .tkp.is-sheet, .tkr-main { gap: 10px; }
+  .tks-tile .tkr-badge { left: 12px; padding: 1px 8px; font-size: 10.5px; }
+  .tks-dot { top: 12px; right: 12px; width: 20px; height: 20px; }
+  .tks-price { font-size: 20px; line-height: 24px; }
+  .tks-use { padding: 8px 12px; font-size: 12.5px; }
+  .tks-agree input { width: 20px; height: 20px; }
+}
+@media (max-width: 767px) and (max-height: 700px) {
+  .tks-paynote { display: none; }
+  .tkr-side { gap: 10px; padding-top: 18px; }
+  .tks-tile { min-height: 82px; }
+}
+@media (min-width: 768px) and (max-height: 700px) {
+  .tkr-main, .tkp.is-sheet { gap: 10px; }
+  .tkr-main { padding-top: 20px; padding-bottom: 18px; }
+  .tks-tile { min-height: 90px; padding-top: 13px; padding-bottom: 11px; }
+  .tks-paynote { display: none; }
+}

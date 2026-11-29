@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowRight, Check } from "lucide-react";
+import { CARD_PAYMENTS } from "@/lib/pay-methods";
 import { useT } from "@/components/ui/AdCard";
 import { api, friendlyError, hasSessionHint, idempotencyKey } from "@/lib/ui/api";
 import { bestValueId, firstPacks, popularId, preselectedId, rupees, type PackLike } from "@/lib/credit-pack-view";
@@ -70,7 +72,8 @@ export function useCreditPacks(shortfall = 0): { data: CreditPackData | null; er
   return { data, error, signedIn };
 }
 
-export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: startWallet = "ad", lockWallet = false, onWalletChange }: { data: CreditPackData; shortfall?: number; returnTo?: string; onChoice?: (choice: PackChoice) => void; wallet?: WalletTab; lockWallet?: boolean; onWalletChange?: (next: WalletTab) => void }) {
+export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: startWallet = "ad", lockWallet = false, onWalletChange, variant = "page" }: { data: CreditPackData; shortfall?: number; returnTo?: string; onChoice?: (choice: PackChoice) => void; wallet?: WalletTab; lockWallet?: boolean; onWalletChange?: (next: WalletTab) => void; variant?: "page" | "sheet" }) {
+  const sheet = variant === "sheet";
   const t = useT();
   const [wallet, setWallet] = useState<WalletTab>(startWallet);
   const list = wallet === "call" ? data.callPacks : data.packs;
@@ -80,14 +83,16 @@ export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: s
   const typedCredits = amount ? creditsForAmount(typed, data.creditPriceInr, list) : 0;
   const typedOk = Boolean(amount) && Number.isInteger(typed) && typed >= minimum && (!data.custom || typed <= data.custom.maxPerPurchase[wallet]);
   const [selected, setSelected] = useState(() => preselectedId(startWallet === "call" ? data.callPacks : data.packs, shortfall));
-  const [method, setMethod] = useState<Method>("card");
+  const [method, setMethod] = useState<Method>(CARD_PAYMENTS ? "card" : "crypto");
+  // H24.1: the terms line starts ticked; unticking it stops the payment.
+  const [agree, setAgree] = useState(true);
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const popular = popularId(list);
   const best = bestValueId(list);
   const first = firstPacks(list, wallet === startWallet ? shortfall : 0);
-  const shown = showAll ? [...list].sort((a, b) => a.total - b.total) : first;
+  const shown = showAll && !sheet ? [...list].sort((a, b) => a.total - b.total) : first;
   const chosen = amount ? undefined : (list.find((pack) => pack.id === selected) ?? list[0]);
   const payAmount = chosen ? chosen.price : typedOk ? typed : 0;
 
@@ -104,7 +109,7 @@ export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: s
   }, [chosen, method, onChoice]);
 
   const pay = useCallback(async () => {
-    if ((!chosen && !typedOk) || busy) return;
+    if ((!chosen && !typedOk) || busy || !agree) return;
     setBusy(true);
     setError("");
     const back = returnTo || `${window.location.pathname}${window.location.search}`;
@@ -118,10 +123,10 @@ export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: s
       return setError(res.status === 409 ? t("recharge.unavailable") : friendlyError(res.error) || t("recharge.error"));
     }
     window.location.assign(res.data.checkoutPath);
-  }, [chosen, typedOk, typed, wallet, busy, method, returnTo, t]);
+  }, [chosen, typedOk, typed, wallet, busy, method, returnTo, t, agree]);
 
   return (
-    <div className="tkp" data-tk="credit-packs" data-wallet={wallet}>
+    <div className={sheet ? "tkp is-sheet" : "tkp"} data-tk="credit-packs" data-wallet={wallet}>
       {/* H19.4: a sheet opened for one kind (calls or ads) shows only that kind; the wallet page shows both tabs. */}
       {lockWallet ? null : <div role="tablist" aria-label={t("recharge.walletTabs")} className="tkp-wallets">
         {(["call", "ad"] as const).map((kind) => (
@@ -132,8 +137,21 @@ export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: s
         ))}
       </div>}
       {list.length === 0 ? <p className="tkp-note" data-tk="packs-none">{t("recharge.noPacksTypeAmount")}</p> : null}
-      <div role="radiogroup" aria-label={t("recharge.packs")} className="tkr-packs tkp-packs">
-        {shown.map((pack) => {
+      {sheet ? <p className="tks-label">{t("recharge.choose")}</p> : null}
+      <div role="radiogroup" aria-label={t("recharge.packs")} className={sheet ? "tkr-packs tkp-packs tks-tiles" : "tkr-packs tkp-packs"}>
+        {sheet ? shown.map((pack) => {
+          const badge = pack.id === popular ? "popular" : pack.id === best ? "best" : null;
+          const on = pack.id === chosen?.id;
+          return (
+            <button key={pack.id} type="button" role="radio" aria-checked={on} className="tks-tile" data-tk="recharge-pack" onClick={() => setSelected(pack.id)}>
+              {badge ? <span className={`tkr-badge is-${badge}`}>{t(badge === "popular" ? "recharge.badge.popular" : "recharge.badge.best")}</span> : null}
+              <span className="tks-dot" aria-hidden="true">{on ? <Check size={12} strokeWidth={3.5} /> : null}</span>
+              <span className="tks-price" data-tk="pack-rupees">{rupees(pack.price)}</span>
+              <span className="tks-credits" data-tk="pack-get">{pack.total.toLocaleString("en-IN")} {t("recharge.credits")}</span>
+              {pack.bonus > 0 ? <span className="tks-free">{t("recharge.bonus", { count: pack.bonus.toLocaleString("en-IN") })}</span> : <span className="tks-free is-none">{t("recharge.noBonus")}</span>}
+            </button>
+          );
+        }) : shown.map((pack) => {
           // Only while posting costs credits: with free posting there is no "enough for" to say (the h9-1 pack test keeps this line away then).
           const parts = wallet === "ad" && data.prices && data.prices.paidPostingOn ? enoughParts(enoughFor(pack.total, data.prices), data.prices) : [];
           const badge = pack.id === popular ? "popular" : pack.id === best ? "best" : null;
@@ -161,7 +179,24 @@ export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: s
           );
         })}
       </div>
-      {data.custom ? (
+      {sheet && chosen ? (
+        <p className="tks-use" data-tk="pack-ads">
+          {wallet === "ad" && data.prices && data.prices.paidPostingOn ? (
+            <>
+              {t("recharge.enough")}{" "}
+              {enoughParts(enoughFor(chosen.total, data.prices), data.prices).map((part, index) => (
+                <span key={part.text}>
+                  {index > 0 ? ", or " : ""}
+                  {part.strong ? <strong>{part.text}</strong> : part.text}
+                </span>
+              ))}
+            </>
+          ) : (
+            t(wallet === "call" ? "recharge.purpose.call" : "recharge.purpose.ad")
+          )}
+        </p>
+      ) : null}
+      {data.custom && !sheet ? (
         <div className="tkp-custom" data-tk="custom-amount">
           <label htmlFor={`tkp-amount-${wallet}`}>{t("recharge.custom.label")}</label>
           <div className="tkp-custom-row">
@@ -186,35 +221,62 @@ export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: s
           </p>
         </div>
       ) : null}
-      {list.length > first.length ? (
+      {list.length > first.length && !sheet ? (
         <button type="button" className="tkr-link tkp-more" data-tk="see-all-packs" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
           {showAll ? t("recharge.fewer") : t("recharge.seeAll")}
         </button>
       ) : null}
+      {CARD_PAYMENTS ? (
       <div role="radiogroup" aria-label={t("recharge.method")} className="tkr-methods">
-        <button type="button" role="radio" aria-checked={method === "card"} className="tkr-method" data-tk="recharge-card" onClick={() => setMethod("card")}>
-          <span className="tkr-method-name">{t("recharge.card")}</span>
-          <span className="tkr-marks">
-            <VisaMark size={34} />
-            <MastercardMark size={34} />
+          <button type="button" role="radio" aria-checked={method === "card"} className="tkr-method" data-tk="recharge-card" onClick={() => setMethod("card")}>
+            <span className="tkr-method-name">{t("recharge.card")}</span>
+            <span className="tkr-marks">
+              <VisaMark size={34} />
+              <MastercardMark size={34} />
+            </span>
+          </button>
+          <button type="button" role="radio" aria-checked={method === "crypto"} className="tkr-method" data-tk="recharge-crypto" onClick={() => setMethod("crypto")}>
+            <span className="tkr-method-name">{t("recharge.crypto")}</span>
+            <span className="tkr-marks">
+              <BitcoinMark size={24} />
+              <EthereumMark size={24} />
+              <UsdtMark size={24} />
+              <UsdcMark size={24} />
+            </span>
+          </button>
+        </div>
+      ) : (
+        <div className="tks-crypto" data-tk="recharge-crypto">
+          <span className="tks-crypto-text">
+            <strong>{t("recharge.cryptoOnly")}</strong>
+            <span>{t("recharge.cryptoCoins")}</span>
           </span>
-        </button>
-        <button type="button" role="radio" aria-checked={method === "crypto"} className="tkr-method" data-tk="recharge-crypto" onClick={() => setMethod("crypto")}>
-          <span className="tkr-method-name">{t("recharge.crypto")}</span>
           <span className="tkr-marks">
-            <BitcoinMark size={24} />
-            <EthereumMark size={24} />
-            <UsdtMark size={24} />
-            <UsdcMark size={24} />
+            <UsdtMark size={22} />
+            <BitcoinMark size={22} />
+            <EthereumMark size={22} />
+            <UsdcMark size={22} />
           </span>
-        </button>
-      </div>
+        </div>
+      )}
+      <label className="tks-agree" data-tk="recharge-agree">
+        <input type="checkbox" checked={agree} onChange={(event) => setAgree(event.target.checked)} />
+        <span>
+          {t("recharge.agree")}{" "}
+          <Link href="/terms/" target="_blank" rel="noopener" prefetch={false}>{t("recharge.terms")}</Link>
+        </span>
+      </label>
       {!data.available ? <p className="tkr-error" role="alert">{t("recharge.unavailable")}</p> : null}
       {error && data.available ? <p className="tkr-error" role="alert">{error}</p> : null}
-      <button type="button" className="tkr-pay" data-tk="recharge-pay" disabled={(!chosen && !typedOk) || busy || !data.available} onClick={pay}>
-        {busy ? t("recharge.starting") : t("recharge.pay", { amount: Math.round(payAmount).toLocaleString("en-IN") })}
+      <button type="button" className="tkr-pay" data-tk="recharge-pay" disabled={(!chosen && !typedOk) || busy || !data.available || !agree} onClick={pay}>
+        <span>{busy ? t("recharge.starting") : t("recharge.pay", { amount: Math.round(payAmount).toLocaleString("en-IN") })}</span>
+        {sheet && !busy ? <ArrowRight size={18} strokeWidth={2.4} aria-hidden="true" /> : null}
       </button>
-      <p className="tkp-note" data-tk="packs-purpose">{t(wallet === "call" ? "recharge.purpose.call" : "recharge.purpose.ad")}</p>
+      {sheet ? (
+        <p className="tks-paynote" aria-live="polite">{agree ? t("recharge.youGet", { count: (chosen?.total ?? typedCredits).toLocaleString("en-IN") }) : t("recharge.agreeNeeded")}</p>
+      ) : (
+        <p className="tkp-note" data-tk="packs-purpose">{agree ? t(wallet === "call" ? "recharge.purpose.call" : "recharge.purpose.ad") : t("recharge.agreeNeeded")}</p>
+      )}
       {data.testPayments ? <p className="tkp-note" data-tk="packs-test">{t("recharge.testNote")}</p> : null}
     </div>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { CARD_PAYMENTS } from "@/lib/pay-methods";
 
 import { useState } from "react";
 import { useT } from "@/components/ui/AdCard";
@@ -20,7 +21,7 @@ export function CallPacksView({ data, shortfall = 0, returnTo }: { data: CreditP
   const shown = firstPacks(list, shortfall);
   const [selected, setSelected] = useState(() => preselectedId(list, shortfall));
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<Method>("card");
+  const [method, setMethod] = useState<Method>(CARD_PAYMENTS ? "card" : "crypto");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const typed = Number(amount);
@@ -77,7 +78,7 @@ export function CallPacksView({ data, shortfall = 0, returnTo }: { data: CreditP
         </div>
       ) : null}
       <div role="radiogroup" aria-label={t("recharge.method")} className="tkcb-methods">
-        {(["card", "crypto"] as const).map((kind) => (
+        {(CARD_PAYMENTS ? (["card", "crypto"] as const) : (["crypto"] as const)).map((kind) => (
           <button key={kind} type="button" role="radio" aria-checked={method === kind} className="tkcb-method" data-tk={`call-${kind}`} onClick={() => setMethod(kind)}>
             {t(kind === "card" ? "recharge.card" : "recharge.crypto")}
           </button>
