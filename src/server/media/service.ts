@@ -155,8 +155,10 @@ async function completeVideo(userId: string, asset: InstanceType<typeof MediaAss
   const client = cloudinaryClient();
   const remote = await client.resource(asset.objectKey, "upload", "video");
   if (!remote) throw new NotFoundError("Upload was not found");
-  const mime = VIDEO_FORMAT_MIME[remote.format];
-  const problem = videoProblem(mime ?? "", remote.bytes, remote.duration || null);
+  // H22.9: Cloudinary does not always report a clip's length (often for phone HEVC clips), so an unknown length is not a refusal;
+  // a known length over the limit still is. The format falls back to the type the browser declared when Cloudinary names another.
+  const mime = VIDEO_FORMAT_MIME[remote.format] ?? ((VIDEO_TYPES as readonly string[]).includes(asset.contentType ?? "") ? asset.contentType : undefined);
+  const problem = videoProblem(mime ?? "", remote.bytes, remote.duration ? remote.duration : undefined);
   if (problem) {
     await client.destroy(asset.objectKey, "upload", "video").catch(() => undefined);
     asset.status = "rejected_policy";

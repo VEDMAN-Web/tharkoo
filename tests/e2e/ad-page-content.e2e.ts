@@ -234,7 +234,7 @@ test.describe("H7.99b ad page content", () => {
     expect(Math.round(size.height)).toBe(61);
   });
 
-  test("a long About text is clamped to five lines with Read more", async ({ page }, testInfo) => {
+  test("H22.11: a long About text is shown in full, with no Read more", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-1440", "one run is enough");
     const href = await adAt(page, "/property/bengaluru/", 13);
     const slug = slugFromAdPath(href);
@@ -242,15 +242,9 @@ test.describe("H7.99b ad page content", () => {
     await withLocalDb((db) => db.collection("listings").updateOne({ slug }, { $set: { description: text } }));
     await page.goto(href);
     const body = page.locator('[data-tk="ad-text"]');
-    const more = page.locator('[data-tk="read-more"]');
-    await expect(more).toBeVisible();
-    await expect(more).toHaveText("Read more");
+    await expect(page.locator('[data-tk="read-more"]')).toHaveCount(0);
     const lines = await body.evaluate((node) => node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight));
-    expect(Math.round(lines)).toBe(5);
-    await more.click();
-    await expect(more).toHaveAttribute("aria-expanded", "true");
-    const open = await body.evaluate((node) => node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight));
-    expect(Math.round(open)).toBeGreaterThan(5);
+    expect(Math.round(lines)).toBeGreaterThan(5);
   });
 
   test("a single-photo ad has no thumbnails, no counter and no arrows", async ({ page }) => {

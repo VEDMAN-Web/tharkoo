@@ -17,7 +17,6 @@ import { AdSellerRow } from "./AdLiveBits";
 import { MoreInCity } from "./MoreInCity";
 import { SIMILAR_ADS_MAX, SimilarAds } from "./SimilarAds";
 import { PictureHeight } from "./PictureHeight";
-import { ReadMoreText } from "./ReadMoreText";
 import { AdActions } from "./AdActions";
 import { NewGallery } from "./NewGallery";
 import type { AdVideo } from "@/server/media/video";
@@ -210,7 +209,8 @@ export function NewAdDetail({
                 <hr className="tkn-ad-rule" />
                 <section aria-labelledby="tkn-about">
                   <h2 id="tkn-about">{personal ? t("ad.aboutMe") : t("ad.about")}</h2>
-                  <ReadMoreText text={ad.description || ""} more={t("ad.readMore")} less={t("ad.readLess")} />
+                  {/* H22.11: the ad page shows the whole description, no Read more. */}
+                  <p className="tkn-ad-text" data-tk="ad-text">{ad.description || ""}</p>
                 </section>
                 {ad.details?.length ? (
                   <>
