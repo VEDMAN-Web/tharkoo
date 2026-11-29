@@ -2285,6 +2285,13 @@ body .tkn-footer {
   border-radius: 12px; background: #2b1140; color: #fff; font-size: 13px; line-height: 20px; font-weight: 600; box-shadow: 0 12px 32px rgba(45, 18, 72, 0.3); white-space: nowrap;
 }
 .tkn-coin-wrap:hover .tkn-coin-tip, .tkn-coin-wrap:focus-within .tkn-coin-tip, .tkn-coin-wrap[data-open="true"] .tkn-coin-tip { display: flex; }
+/* H23.9: the pop-up stayed open only while the cursor was on the chip; moving down to "Buy credits" crossed an 8 px gap and it
+   closed. An invisible bridge fills the gap, and the pop-up waits 0.4 s before it closes. */
+.tkn-coin-tip::before { content: ""; position: absolute; left: 0; right: 0; top: -12px; height: 12px; }
+@media (hover: hover) {
+  .tkn-coin-tip { display: flex; visibility: hidden; opacity: 0; transition: opacity 0.15s ease 0.3s, visibility 0s linear 0.45s; }
+  .tkn-coin-wrap:hover .tkn-coin-tip, .tkn-coin-wrap:focus-within .tkn-coin-tip, .tkn-coin-wrap[data-open="true"] .tkn-coin-tip { visibility: visible; opacity: 1; transition-delay: 0s; }
+}
 .tkn-coin-buy { align-self: flex-start; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 0; background: #fff; color: #a8124f; font: inherit; font-weight: 700; cursor: pointer; }
 .tkn-coin-buy:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 /* On a phone the chip stays hidden (the header has no room: the Post your ad button was pushed off the screen at 390 px); the
