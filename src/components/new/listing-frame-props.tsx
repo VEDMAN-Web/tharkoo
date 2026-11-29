@@ -61,7 +61,7 @@ export function placeSelects(input: {
   categorySlug: string;
   categories: { slug?: string | null; name?: string | null }[];
   states: { slug?: string | null; name?: string | null; countrySlug?: string | null }[];
-  cities: { slug?: string | null; name?: string | null; countrySlug?: string | null }[];
+  cities: { slug?: string | null; name?: string | null; countrySlug?: string | null; stateSlug?: string | null }[];
   districts: { slug?: string | null; name?: string | null }[];
   stateSlug?: string;
   citySlug?: string;
@@ -84,7 +84,11 @@ export function placeSelects(input: {
     stateValue: input.stateSlug || "",
     cities: [
       { value: "", label: input.labels.allCities, href: input.stateSlug ? placePath(cat, input.stateSlug) : categoryPath(cat) },
-      ...named(input.cities, (slug) => placePath(cat, slug)),
+      // H23.6: on a state or city page the list holds that state's cities only (was every city in India, ~85 KB a page).
+      ...named(
+        input.stateSlug ? input.cities.filter((city) => !city.stateSlug || city.stateSlug === input.stateSlug || city.slug === input.citySlug) : input.cities,
+        (slug) => placePath(cat, slug),
+      ),
     ],
     cityValue: input.citySlug || "",
     areas: input.citySlug

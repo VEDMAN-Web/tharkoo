@@ -53,3 +53,10 @@ export function listingTagSections(tags: unknown) {
 export function cardPhoto(src: string): string {
   return src.replace("/image/upload/c_limit,w_1280,f_auto,q_auto/", "/image/upload/c_limit,w_640,f_auto,q_auto/");
 }
+
+/** H23.6: 320, 480 and 640 px copies of a card photo, so a phone or a small card picks the lightest one that stays sharp. */
+export function cardSrcSet(src: string): string | undefined {
+  const mark = "/image/upload/c_limit,w_640,f_auto,q_auto/";
+  if (!src.includes(mark)) return undefined;
+  return [320, 480, 640].map((w) => `${src.replace(mark, `/image/upload/c_limit,w_${w},f_auto,q_auto/`)} ${w}w`).join(", ");
+}
