@@ -2,6 +2,8 @@
 
 import { useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { bgPhotoStyle } from "@/components/ui/card-photo";
+import "@/components/ui/card-photo.css";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { adPhotoAlt } from "@/lib/ad-photo-alt";
@@ -130,7 +132,7 @@ export function PopPhoto({
   const current = slides[index] ?? null;
   const posterOf = (slide: CardSlide) => (slide.kind === "video" ? slide.poster : slide.src);
   return (
-    <div className="tkh-pop-photo">
+    <div className={current?.kind === "image" ? "tkh-pop-photo tk-bgphoto" : "tkh-pop-photo"} style={current?.kind === "image" ? bgPhotoStyle(current.src) : undefined}>
       {badge}
       {current?.kind === "video" ? (
         <video ref={videoRef} src={current.src} poster={current.poster ?? undefined} muted playsInline preload="none" data-tk="popout-video" />

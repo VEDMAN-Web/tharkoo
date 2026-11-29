@@ -46,11 +46,12 @@ async function bumpReal(listingId: Types.ObjectId, type: AdEventType): Promise<v
 
 /**
  * H6.17: counts views and clicks once per visitor, per ad, ever.
- * Not counted: bots, staff, the ad's owner, ads that are not active (drafts, previews, removed).
+ * Not counted: bots and ads that are not active (drafts, previews, removed). H22.12 (Vedant, 29 Nov): staff and the ad's owner
+ * are counted like any visitor.
  * Returns how many new rows were counted.
  */
 export async function recordAdEvents(events: AdEventInput[], actor: RecordActor): Promise<{ counted: number }> {
-  if (actor.isBot || actor.isStaff || !actor.visitorKey || events.length === 0) return { counted: 0 };
+  if (actor.isBot || !actor.visitorKey || events.length === 0) return { counted: 0 };
   await connectDb();
   await Promise.all([AdEvent.init(), AdCounter.init()]);
   const slugs = [...new Set(events.map((event) => event.slug))];
@@ -63,7 +64,6 @@ export async function recordAdEvents(events: AdEventInput[], actor: RecordActor)
   for (const event of events) {
     const listing = bySlug.get(event.slug);
     if (!listing) continue;
-    if (actor.userId && String(listing.ownerId) === actor.userId) continue;
     const once = `${String(listing._id)}:${event.type}`;
     if (handled.has(once)) continue;
     handled.add(once);

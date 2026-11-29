@@ -99,17 +99,21 @@ describe("H6.17 once per visitor, per ad, ever", () => {
 });
 
 describe("H6.17 what is not counted", () => {
-  it("does not count bots, staff, the owner, drafts or preview pages", async () => {
-    const ownerId = new mongoose.Types.ObjectId();
-    await makeAd(SLUG, "active", ownerId);
+  it("does not count bots, drafts or preview pages", async () => {
+    await makeAd(SLUG, "active");
     await makeAd("draft-bike-abc999", "draft");
     expect((await recordAdEvents(VIEW, visitor("visitor-cookie-0010", { isBot: true }))).counted).toBe(0);
-    expect((await recordAdEvents(VIEW, visitor("visitor-cookie-0011", { isStaff: true }))).counted).toBe(0);
-    expect((await recordAdEvents(VIEW, visitor("owner-cookie-000012", { userId: String(ownerId) }))).counted).toBe(0);
     expect((await recordAdEvents([{ slug: "draft-bike-abc999", type: "view" }], visitor("visitor-cookie-0013"))).counted).toBe(0);
     expect((await recordAdEvents([{ slug: "preview", type: "view" }], visitor("visitor-cookie-0014"))).counted).toBe(0);
     expect(await AdEvent.countDocuments()).toBe(0);
     expect(await AdCounter.countDocuments()).toBe(0);
+  });
+
+  it("H22.12: staff and the ad's owner are counted like any visitor", async () => {
+    const ownerId = new mongoose.Types.ObjectId();
+    await makeAd(SLUG, "active", ownerId);
+    expect((await recordAdEvents(VIEW, visitor("visitor-cookie-0011", { isStaff: true }))).counted).toBe(1);
+    expect((await recordAdEvents(VIEW, visitor("owner-cookie-000012", { userId: String(ownerId) }))).counted).toBe(1);
   });
 });
 

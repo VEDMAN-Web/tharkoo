@@ -1,7 +1,8 @@
 export type CardSlide = { kind: "video"; src: string; poster: string | null } | { kind: "image"; src: string };
 
 export const IMAGE_MS = 3000;
-export const VIDEO_CAP_MS = 15000;
+/** H22.12 (Vedant, 29 Nov): a card video plays for exactly 5 seconds (looping a shorter clip), then the photos follow. */
+export const VIDEO_CAP_MS = 5000;
 export const OFFSET_MS = 600;
 export const CALM_MS = 6000;
 export const VISIBLE_SHARE = 0.5;

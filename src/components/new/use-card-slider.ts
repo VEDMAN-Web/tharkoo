@@ -87,17 +87,18 @@ export function useCardSlider({
       const start = window.setTimeout(() => {
         video = anchored ? (popVideoRef?.current ?? null) : videoRef.current;
         if (!video || !takeVideo(video)) {
-          advance();
+          // No free player: the poster still stays the full 5 seconds.
+          cap = window.setTimeout(advance, VIDEO_CAP_MS);
           return;
         }
         video.currentTime = 0;
-        video.onended = advance;
+        video.loop = true;
         cap = window.setTimeout(advance, VIDEO_CAP_MS);
       }, delay);
       return () => {
         window.clearTimeout(start);
         if (cap !== undefined) window.clearTimeout(cap);
-        if (video) video.onended = null;
+        if (video) video.loop = false;
         releaseVideo(video);
       };
     }
