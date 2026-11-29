@@ -20,6 +20,8 @@ export type HomeAdCardData = {
   videoPoster?: string | null;
   description: string;
   age: number | null;
+  /** H22.6: name and age shown above the title, e.g. "Asha, 26". Empty when the ad has neither. */
+  byline?: string;
   categoryName: string;
   categoryHref: string;
   city: string;
@@ -78,6 +80,7 @@ export function HomeAdCard({ ad, labels, order = 0, eager = false }: { ad: HomeA
         <span className="tkh-ad-watermark" aria-hidden>{labels.watermark}</span>
       </div>
       <div className="tkh-ad-body">
+        {ad.byline ? <p className="tk-ad-byline" data-tk="ad-byline">{ad.byline}</p> : null}
         <h3 className="tkh-ad-title">
           <Link href={ad.href} prefetch={false} className="tkh-ad-link" data-ad-link>
             {ad.title}

@@ -599,3 +599,6 @@
 .tkh-ad-body .tkh-counts {
   margin-top: 8px;
 }
+
+/* H22.6: name and age above the ad title on every card. */
+.tk-ad-byline { margin: 0 0 4px; min-width: 0; color: #b0125b; font-size: 14px; line-height: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

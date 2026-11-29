@@ -3,6 +3,7 @@ import { displayTitle, prettyPlace } from "@/lib/format";
 import { safePhoto } from "@/lib/media";
 import { adHref, applyPrefixes, categoryPath, placePath, type UrlPaths } from "@/lib/urls";
 import type { HomeAdCardData } from "./HomeAdCard";
+import { adByline } from "@/lib/ad-byline";
 
 const HOME_AD_PHOTOS_MAX = 6;
 
@@ -21,6 +22,7 @@ export function homeAdCardData(ad: ListingDoc, categoryNames: Map<string, string
     videoPoster: ad.videoPoster || null,
     description: (ad.description || "").replace(/\s+/g, " ").trim(),
     age: typeof ad.age === "number" && ad.age > 0 ? ad.age : null,
+    byline: adByline(ad.posterName, ad.age),
     categoryName: categoryNames.get(categorySlug) || prettyPlace(ad.categorySlug),
     categoryHref,
     city: prettyPlace(ad.citySlug),

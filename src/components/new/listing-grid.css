@@ -408,3 +408,5 @@
 .tk-row-foot .tkh-counts {
   margin-left: auto;
 }
+
+.tk-row-body > .tk-ad-byline { margin-bottom: -6px; }

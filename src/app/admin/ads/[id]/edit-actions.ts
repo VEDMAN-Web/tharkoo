@@ -14,7 +14,7 @@ function failed(error: unknown): { ok: false; message: string; fields?: Record<s
   throw error;
 }
 
-export async function saveAdEditAction(input: { id: string; values: { title: unknown; description: unknown; price: unknown; attributes: unknown } }): Promise<EditAnswer> {
+export async function saveAdEditAction(input: { id: string; values: { nickname?: unknown; title: unknown; description: unknown; price: unknown; attributes: unknown } }): Promise<EditAnswer> {
   try {
     const done = await saveStaffEdit(await adminContext(), String(input.id), input.values);
     revalidatePath("/admin/ads/");

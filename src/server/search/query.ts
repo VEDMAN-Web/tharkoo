@@ -1,3 +1,4 @@
+import { publicSellerName } from "@/lib/seller-name";
 import { Types, type QueryFilter } from "mongoose";
 import { cached } from "@/lib/cache";
 import { connectDb } from "@/lib/db";
@@ -519,7 +520,7 @@ export async function presentRows(docs: Row[], promotions: Map<string, RankPromo
     loadLocations(),
     photoMap(docs, options.ownerView ? OWNER_PHOTO_STATUSES : PUBLIC_PHOTO_STATUSES),
     ownerIds.length
-      ? User.find({ _id: { $in: ownerIds } }).select("verificationStatus email").lean<{ _id: Types.ObjectId; verificationStatus?: string; email?: string }[]>()
+      ? User.find({ _id: { $in: ownerIds } }).select("verificationStatus email displayName").lean<{ _id: Types.ObjectId; verificationStatus?: string; email?: string; displayName?: string }[]>()
       : Promise.resolve([]),
     firstAdVideos(docs.map((doc) => String(doc._id))).catch(() => new Map<string, never>()),
   ]);
@@ -579,6 +580,7 @@ export async function presentRows(docs: Row[], promotions: Map<string, RankPromo
       title: doc.title,
       description: doc.description,
       displayName: doc.title,
+      posterName: (doc as { nickname?: string }).nickname?.trim() || (isSample ? "" : publicSellerName(person?.displayName)),
       age,
       categorySlug,
       stateSlug,
