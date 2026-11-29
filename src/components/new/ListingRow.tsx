@@ -7,6 +7,7 @@ import { SaveButton } from "@/components/ui/SaveButton";
 import { useSellerStatus } from "@/components/availability/sellerStatus";
 import { makeT } from "@/lib/ui/text";
 import { AdCardCounts } from "./AdCardCounts";
+import { useAdCardTrack } from "./use-ad-card-track";
 import type { HomeAdLabels } from "./HomeAdCard";
 import { cardSlides } from "./card-slides";
 import { SlideNav, SlideTrack } from "./CardSlides";
@@ -45,12 +46,13 @@ export function ListingRow({ ad, labels, order = 0, eager = false }: { ad: Listi
   const cardRef = useRef<HTMLElement>(null);
   const popVideoRef = useRef<HTMLVideoElement | null>(null);
   const { anchor, cardHandlers, popHandlers } = useCardHover(cardRef, HOVER_DELAY_MS, POPOUT_MIN_WIDTH_PX);
+  const onCardClick = useAdCardTrack(cardRef, ad.slug || undefined);
   const { trackRef, videoRef, index, setIndex, calm, onScroll, step } = useCardSlider({ cardRef, slug: ad.slug, slides, order, anchored: Boolean(anchor), popVideoRef });
   const tier = tierText(ad.tier, row);
   const place = ad.area ? `${ad.city}, ${ad.area}` : ad.city;
 
   return (
-    <article ref={cardRef} className={anchor ? "tk-row is-open" : "tk-row"} data-tk="listing-row" data-slide={index} data-tier={ad.tier || undefined} {...cardHandlers}>
+    <article ref={cardRef} className={anchor ? "tk-row is-open" : "tk-row"} data-tk="listing-row" data-slide={index} data-tier={ad.tier || undefined} onClickCapture={onCardClick} {...cardHandlers}>
       <div className="tk-row-photo">
         <SlideTrack slides={slides} href={ad.href} trackRef={trackRef} videoRef={videoRef} onScroll={onScroll} onTouch={calm} title={ad.title} place={ad.area || ad.city} eager={eager} />
         {tier ? <span className="tk-row-tier" data-tier={ad.tier}>{tier}</span> : null}
@@ -102,6 +104,7 @@ export function ListingRow({ ad, labels, order = 0, eager = false }: { ad: Listi
       {anchor ? (
         <ListingPopout
           ad={ad}
+          tier={tier}
           labels={labels}
           row={row}
           anchor={anchor}

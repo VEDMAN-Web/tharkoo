@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
+import { useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -114,6 +114,7 @@ export function PopPhoto({
   onIndex,
   videoRef,
   heart = true,
+  badge = null,
 }: {
   ad: Pick<HomeAdCardData, "photos" | "slug" | "title" | "city">;
   labels: Pick<HomeAdLabels, "photoPrev" | "photoNext" | "watermark">;
@@ -122,12 +123,15 @@ export function PopPhoto({
   onIndex: (position: number) => void;
   videoRef: MutableRefObject<HTMLVideoElement | null>;
   heart?: boolean;
+  /** H22.9: a badge on the photo (the row's TOP / Super Top). */
+  badge?: ReactNode;
 }) {
   const photos = ad.photos;
   const current = slides[index] ?? null;
   const posterOf = (slide: CardSlide) => (slide.kind === "video" ? slide.poster : slide.src);
   return (
     <div className="tkh-pop-photo">
+      {badge}
       {current?.kind === "video" ? (
         <video ref={videoRef} src={current.src} poster={current.poster ?? undefined} muted playsInline preload="none" data-tk="popout-video" />
       ) : current ? (
