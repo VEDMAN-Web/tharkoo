@@ -23,6 +23,7 @@ const ROW_PHOTO_PX = 200;
  */
 export function ListingPopout({
   ad,
+  tier = "",
   labels,
   row,
   anchor,
@@ -36,6 +37,8 @@ export function ListingPopout({
   onLeave,
 }: {
   ad: ListingRowData;
+  /** H22.9: the TOP / Super Top badge text, kept on the photo while the pop-out covers the row. */
+  tier?: string;
   labels: ListingRowLabels;
   row: RowLabels;
   anchor: DOMRect;
@@ -83,8 +86,9 @@ export function ListingPopout({
       onPointerEnter={onEnter}
       onPointerLeave={onLeave}
     >
-      <PopPhoto ad={ad} labels={labels} slides={slides} index={index} onIndex={onIndex} videoRef={videoRef} heart={false} />
+      <PopPhoto ad={ad} labels={labels} slides={slides} index={index} onIndex={onIndex} videoRef={videoRef} heart={false} badge={tier ? <span className="tk-row-tier" data-tier={ad.tier}>{tier}</span> : null} />
       <div className="tkh-pop-body tk-pop-body">
+        {ad.byline ? <p className="tk-ad-byline" data-tk="ad-byline">{ad.byline}</p> : null}
         <p className="tkh-pop-title tk-pop-title">
           <Link href={ad.href} prefetch={false} className="tkh-pop-link" data-ad-link>
             {ad.title}

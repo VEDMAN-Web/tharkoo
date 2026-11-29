@@ -10,6 +10,7 @@ import { cardSlides } from "./card-slides";
 import { SlideNav, SlideTrack } from "./CardSlides";
 import { useCardHover } from "./use-card-hover";
 import { useCardSlider } from "./use-card-slider";
+import { useAdCardTrack } from "./use-ad-card-track";
 import "./home-ads.css";
 
 export type HomeAdCardData = {
@@ -50,6 +51,7 @@ export function HomeAdCard({ ad, labels, order = 0, eager = false }: { ad: HomeA
   const popVideoRef = useRef<HTMLVideoElement | null>(null);
   const seller = useSellerStatus(ad.slug || undefined);
   const { anchor, cardHandlers, popHandlers } = useCardHover(cardRef, HOVER_DELAY_MS);
+  const onCardClick = useAdCardTrack(cardRef, ad.slug || undefined);
   const photos = ad.photos;
   const slides = useMemo(() => cardSlides(photos, ad.videoUrl, ad.videoPoster), [photos, ad.videoUrl, ad.videoPoster]);
   // H17.1: a sample ad is not online and has no chat: nobody is behind it.
@@ -59,6 +61,7 @@ export function HomeAdCard({ ad, labels, order = 0, eager = false }: { ad: HomeA
   return (
     <article
       ref={cardRef}
+      onClickCapture={onCardClick}
       className={anchor ? "tkh-ad is-lifted m-lift" : "tkh-ad m-lift"}
       data-tk="home-ad"
       data-slide={index}

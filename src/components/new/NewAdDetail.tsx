@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdPageCounts } from "./AdPageCounts";
 import type { ListingDoc } from "@/lib/models";
 import { displayTitle, prettyPlace, shortDateLabel } from "@/lib/format";
 import type { AdChannel } from "@/server/listings/contact-channels";
@@ -185,6 +186,7 @@ export function NewAdDetail({
                 </div>
                 <div className="tkn-ad-subrow">
                   <p className="tkn-ad-meta">{t("ad.meta.simple", { place: placeText, date })}</p>
+                  {ad.slug ? <AdPageCounts slug={ad.slug} /> : null}
                   <ul className="tkn-ad-pills" aria-label={t("ad.details")}>
                     {ad.sample ? <li className="is-sample" data-tk="sample-pill">{t("demo.pill")}</li> : null}
                     {GOLD_TIERS.has(tier.key) ? <li className="is-featured">{t("ad.pill.featured")}</li> : null}
