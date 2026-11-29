@@ -70,7 +70,7 @@ test.describe("H10.1 people protection", () => {
     await page.getByLabel(/^Kind/).selectOption("service");
     await page.locator('[data-tk="save-bar"]').getByRole("button", { name: "Save", exact: true }).click();
     const dialog = page.locator('[data-tk="reason-dialog"]');
-    await expect(dialog).toContainText("This turns off the adults-only check and the no-video rule for this category. Continue?");
+    await expect(dialog).toContainText("This turns off the adults-only check for this category. Continue?");
     expect(await hasHorizontalScroll(page)).toBe(false);
     expect(await serious(page)).toEqual([]);
     await shot(page, "ask");

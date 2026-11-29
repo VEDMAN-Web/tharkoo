@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { POST } from "@/app/api/media/[[...slug]]/route";
 import { hashToken } from "@/server/auth/http";
 import { setCloudinaryClient, type CloudinaryClient, type RemoteAsset } from "@/server/media/client";
-import { STAFF_NOT_SIGNED, STAFF_PEOPLE_NO_VIDEO, STAFF_PHOTO_REFUSED } from "@/server/media/staff-upload";
+import { STAFF_NOT_SIGNED, STAFF_PHOTO_REFUSED } from "@/server/media/staff-upload";
 import { AuditEvent, Category, MediaAsset, Session, SiteMedia, User } from "@/server/models";
 import { clearMemoryMongo, connectMemoryMongo, disconnectMemoryMongo } from "../../setup/mongo";
 
@@ -92,7 +92,7 @@ describe("H13.1 A1: who may get a signature", () => {
     expect((await call("staff-sign", { purpose: "library", kind: "image", contentType: "image/png", byteSize: MB }, admin.cookie)).status).toBe(200);
   });
 
-  it("keeps the type and size rules: a photo over 8 MB, a wrong type, and a video on a people category are refused in plain words", async () => {
+  it("keeps the type and size rules: a photo over 8 MB, a wrong type, are refused in plain words; H22.7: videos are allowed on every category, people ones too", async () => {
     const admin = await account("admin@example.test", ["admin"]);
     const tooBig = await sign(admin.cookie, { byteSize: 9 * MB });
     expect(tooBig.status).toBeGreaterThanOrEqual(400);
@@ -100,7 +100,7 @@ describe("H13.1 A1: who may get a signature", () => {
     expect((await sign(admin.cookie, { contentType: "image/gif" })).body.error?.message).toBe(STAFF_PHOTO_REFUSED);
     const people = await Category.create({ slug: "dating", name: "Dating", enabled: true, order: 0, kind: "people" });
     const video = await call("staff-sign", { purpose: "ad", kind: "video", contentType: "video/mp4", byteSize: 5 * MB, categoryId: String(people._id) }, admin.cookie);
-    expect(video.body.error?.message).toBe(STAFF_PEOPLE_NO_VIDEO);
+    expect(video.status).toBe(200);
     const goods = await Category.create({ slug: "classifieds", name: "Classifieds", enabled: true, order: 1, kind: "goods" });
     expect((await call("staff-sign", { purpose: "ad", kind: "video", contentType: "video/mp4", byteSize: 5 * MB, categoryId: String(goods._id) }, admin.cookie)).status).toBe(200);
     expect((await call("staff-sign", { purpose: "ad", kind: "video", contentType: "video/mp4", byteSize: 11 * MB }, admin.cookie)).status).toBeGreaterThanOrEqual(400);

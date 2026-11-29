@@ -139,7 +139,7 @@ export async function createCategory(actor: Actor, input: CategoryInput) {
   return { id: String(doc._id), slug };
 }
 
-export const PEOPLE_OFF_QUESTION = "This turns off the adults-only check and the no-video rule for this category. Continue?";
+export const PEOPLE_OFF_QUESTION = "This turns off the adults-only check for this category. Continue?";
 
 /** Changing a category's kind away from People is only done after the admin was asked and said yes. */
 function assertPeopleOffConfirmed(from: string | undefined, to: string, confirmed: boolean) {

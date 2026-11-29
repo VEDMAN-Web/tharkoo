@@ -30,8 +30,6 @@ export type RowLabels = {
   saveAd: string;
 };
 
-const PEOPLE_CATEGORIES = new Set(["dating", "friendship", "meetups", "personal-ads"]);
-
 export function rowLabels(t: TextFn): RowLabels {
   return {
     tierNew: t("card.tier.new"),
@@ -64,20 +62,12 @@ export function tierOf(variant?: string): RowTier {
   }
 }
 
-/** A people ad (an age, or a people category) never plays video on a card. */
-function isPeopleAd(ad: ListingDoc) {
-  return (typeof ad.age === "number" && ad.age > 0) || PEOPLE_CATEGORIES.has(ad.categorySlug || "");
-}
-
 export function listingRowData(ad: ListingDoc, categoryNames: Map<string, string>, paths: UrlPaths, fallbackTitle: string): ListingRowData {
   const base = homeAdCardData(ad, categoryNames, paths, fallbackTitle);
-  const people = isPeopleAd(ad);
   const city = prettyPlace(ad.citySlug);
   const area = ad.place && !isCityAlias(city, ad.place) ? ad.place : "";
   return {
     ...base,
-    videoUrl: people ? null : base.videoUrl,
-    videoPoster: people ? null : base.videoPoster,
     tier: tierOf(ad.variant),
     verified: Boolean(ad.verified),
     area,
