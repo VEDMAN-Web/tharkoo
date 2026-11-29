@@ -87,17 +87,26 @@ describe("H18.1 PassimPay recharge", () => {
     expect((await readOwnPayment(String(user._id), started.paymentId)).status).toBe("paid");
   });
 
-  it("does not credit an underpaid rupee invoice, and a lost notice is settled from the history", async () => {
+  it("H22.8: an underpaid rupee invoice is credited for what arrived (rounded up), once", async () => {
     const user = await buyer();
     const pack = await CreditPack.create({ credits: 100, price: 499, bonus: 0, status: "active", order: 0 });
     fakePassimpay();
     const started = await startRecharge({ userId: String(user._id), packId: String(pack._id), method: "crypto", requestId: "r1" });
     fakePassimpay({ status: "paid", amountPaid: "300.00", currency: "INR" });
-    expect(await settlePassimpay(started.paymentId, "r2")).toBe("wait");
-    expect(await walletBalance(String(user._id))).toBe(0);
-    fakePassimpay({ status: "paid", amountPaid: "499.00", currency: "INR" });
+    expect(await settlePassimpay(started.paymentId, "r2")).toBe("paid");
+    expect(await walletBalance(String(user._id))).toBe(61);
     await listOwnPayments(String(user._id), 1, 10);
-    expect(await walletBalance(String(user._id))).toBe(100);
+    expect(await walletBalance(String(user._id))).toBe(61);
+  });
+
+  it("H22.8: a lost notice is settled from the history, and an overpaid invoice gets the extra credits", async () => {
+    const user = await buyer();
+    const pack = await CreditPack.create({ credits: 100, price: 499, bonus: 0, status: "active", order: 0 });
+    fakePassimpay();
+    await startRecharge({ userId: String(user._id), packId: String(pack._id), method: "crypto", requestId: "r1" });
+    fakePassimpay({ status: "paid", amountPaid: "998.00", currency: "INR" });
+    await listOwnPayments(String(user._id), 1, 10);
+    expect(await walletBalance(String(user._id))).toBe(200);
   });
 
   it("H22.8: a paid invoice that reads a little under the price after PassimPay's rate (999.35 for 1000) is credited in full", async () => {
