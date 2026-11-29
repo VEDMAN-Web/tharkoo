@@ -56,7 +56,7 @@ export function previewUrlOf(asset: Pick<MediaAssetDoc, "kind" | "objectKey">): 
   if (asset.objectKey.startsWith("/uploads/")) return { url: asset.objectKey, posterUrl: null };
   const env = optionalCloudinary();
   if (!env || asset.objectKey.startsWith("pending") || asset.objectKey.startsWith("private:")) return { url: null, posterUrl: null };
-  const url = `https://res.cloudinary.com/${env.cloudName}/image/upload/c_fill,w_480,h_480,f_auto,q_auto/${asset.objectKey}`;
+  const url = `https://res.cloudinary.com/${env.cloudName}/image/upload/c_limit,w_960,f_auto,q_auto/${asset.objectKey}`;
   return { url, posterUrl: null };
 }
 
