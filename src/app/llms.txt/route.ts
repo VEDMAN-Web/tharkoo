@@ -1,7 +1,8 @@
-import { getCategories } from "@/lib/queries";
+import { getBlogPosts, getCategories } from "@/lib/queries";
+import { blogDescription } from "@/lib/seo/home-blog";
 import { canonical } from "@/lib/seo";
 import { shardEntries } from "@/lib/seo/sitemaps";
-import { categoriesPath, citiesPath, DEFAULT_PATHS, safetyPath } from "@/lib/urls";
+import { blogPath, categoriesPath, citiesPath, DEFAULT_PATHS, safetyPath, type UrlPaths } from "@/lib/urls";
 import { getPaths } from "@/server/urls/service";
 import { getSeoSettings } from "@/app/admin/seo/settings/store";
 import { DEFAULT_SEO_SETTINGS, llmsExtra } from "@/app/admin/seo/settings/rules";
@@ -30,13 +31,22 @@ async function indexedListPages(names: Map<string, string>) {
 export async function GET() {
   let categories: { slug?: string; name?: string }[] = [];
   let cities = citiesPath(DEFAULT_PATHS);
+  let paths: UrlPaths = DEFAULT_PATHS;
   try {
-    const paths = await getPaths();
+    paths = await getPaths();
     cities = citiesPath(paths);
     categories = await getCategories();
   } catch {
     categories = [];
   }
+  // H23.6: every published guide, with a one-line summary, so AI tools can cite the right article.
+  const posts = await getBlogPosts().catch(() => []);
+  const guides = posts
+    .filter((post) => post.slug && post.title)
+    .map((post) => {
+      const summary = blogDescription(String(post.body || ""));
+      return `- [${post.title}](${canonical(blogPath(paths, String(post.slug)))})${summary ? `: ${summary}` : ""}`;
+    });
   const names = new Map(categories.filter((cat) => cat.slug).map((cat) => [cat.slug as string, cat.name || titleCase(cat.slug as string)]));
   const listPages = await indexedListPages(names);
   const extra = llmsExtra(await getSeoSettings().catch(() => DEFAULT_SEO_SETTINGS));
@@ -56,6 +66,7 @@ export async function GET() {
     "",
     "## Categories",
     ...categories.filter((cat) => cat.slug).map((cat) => `- [${names.get(cat.slug as string)}](${canonical(`/${cat.slug}/`)})`),
+    ...(guides.length ? ["", "## Guides", ...guides] : []),
     ...(listPages.length ? ["", "## City pages", ...listPages] : []),
     "",
     "## Help",

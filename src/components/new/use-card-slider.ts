@@ -47,6 +47,9 @@ export function useCardSlider({
   const [inView, setInView] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
   const [calmUntil, setCalmUntil] = useState(0);
+  // H23.6: the furthest slide reached; the track loads only up to one past it.
+  const [reach, setReach] = useState(0);
+  if (index > reach) setReach(index);
 
   useEffect(() => {
     if (!slug) return;
@@ -145,5 +148,5 @@ export function useCardSlider({
     [calm, slides.length],
   );
 
-  return { trackRef, videoRef, index, setIndex, calm, onScroll, step };
+  return { trackRef, videoRef, index, reach, setIndex, calm, onScroll, step };
 }

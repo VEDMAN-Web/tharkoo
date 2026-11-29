@@ -1,5 +1,9 @@
 import { fallbackLanding } from "@/lib/seo/landing";
-import { getCategories, getTopCities } from "@/lib/queries";
+import { getBlogPosts, getCategories, getTopCities } from "@/lib/queries";
+import { canonical } from "@/lib/seo";
+import { blogDescription } from "@/lib/seo/home-blog";
+import { blogPath } from "@/lib/urls";
+import { getPaths } from "@/server/urls/service";
 import { getSeoSettings } from "@/app/admin/seo/settings/store";
 import { DEFAULT_SEO_SETTINGS, llmsExtra } from "@/app/admin/seo/settings/rules";
 
@@ -21,6 +25,13 @@ export async function GET() {
         });
         blocks.push("", `## ${copy.h1}`, copy.intro);
       }
+    }
+    // H23.6: each published guide as a short answer with its link.
+    const [posts, paths] = await Promise.all([getBlogPosts().catch(() => []), getPaths()]);
+    for (const post of posts) {
+      if (!post.slug || !post.title) continue;
+      const summary = blogDescription(String(post.body || ""));
+      blocks.push("", `## ${post.title}`, summary, `Read more: ${canonical(blogPath(paths, String(post.slug)))}`);
     }
     blocks.push(...extra.sections);
   } catch {

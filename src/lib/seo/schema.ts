@@ -222,15 +222,18 @@ export function isoDate(value?: string | Date | null): string | undefined {
   return MONTH_ONLY.test(text) ? month : `${month}-${pad(parsed.getDate())}`;
 }
 
-export function blogPostingNode(input: { headline: string; datePublished?: string; dateModified?: string; author?: string; image?: string; url: string }) {
+export function blogPostingNode(input: { headline: string; datePublished?: string; dateModified?: string; author?: string; image?: string; url: string; description?: string }) {
   return {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: input.headline,
     ...(input.datePublished || input.dateModified ? { datePublished: input.datePublished || input.dateModified } : {}),
     ...(input.dateModified || input.datePublished ? { dateModified: input.dateModified || input.datePublished } : {}),
-    author: { "@type": input.author && input.author !== "Tharkoo" ? "Person" : "Organization", name: input.author || "Tharkoo" },
-    publisher: { "@type": "Organization", name: "Tharkoo", logo: canonical("/brand/logo-mark-512.png") },
+    // H23.6: a team byline ("Tharkoo Team") is the site itself, not a person.
+    author: { "@type": input.author && !/tharkoo/i.test(input.author) ? "Person" : "Organization", name: input.author || "Tharkoo" },
+    publisher: { "@type": "Organization", name: "Tharkoo", url: canonical("/"), logo: canonical("/brand/logo-mark-512.png") },
+    ...(input.description ? { description: input.description } : {}),
+    inLanguage: "en-IN",
     mainEntityOfPage: input.url,
     url: input.url,
     ...(input.image ? { image: [input.image] } : {}),
@@ -255,7 +258,7 @@ export function itemListNode(input: { url: string; items: { url: string; name: s
 
 /** A blog post as a BlogPosting: ISO dates, the cover (or the default image) and the author. A date that cannot be read is left out. */
 export function blogPostingFromPost(
-  post: { title: string; date?: string | null; updatedAt?: Date | string | null; author?: string | null; cover?: string | null },
+  post: { title: string; date?: string | null; updatedAt?: Date | string | null; author?: string | null; cover?: string | null; description?: string },
   url: string,
   defaultImage: string,
 ) {
@@ -268,6 +271,7 @@ export function blogPostingFromPost(
     author: post.author || undefined,
     image: /^https:\/\/[^\s"'<>]+$/.test(cover) ? cover : defaultImage,
     url,
+    description: post.description || undefined,
   });
 }
 

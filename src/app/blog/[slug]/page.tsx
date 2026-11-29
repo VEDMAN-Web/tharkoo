@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "@/lib/jsonld";
 import { getBlog } from "@/lib/queries";
 import { canonical } from "@/lib/seo";
-import { blogPostingFromPost, webPageNode } from "@/lib/seo/schema";
+import { blogPostingFromPost, breadcrumbList, webPageNode } from "@/lib/seo/schema";
 import { defaultOgImage } from "@/lib/seo-site";
 import { blogDescription } from "@/lib/seo/home-blog";
 import { Container } from "@/components/ui/Container";
@@ -49,7 +49,17 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     <JsonLd
       data={[
         webPageNode({ name: heading, path, siteName: "Tharkoo" }),
-        blogPostingFromPost({ title: heading, date: post.date, updatedAt: post.updatedAt, author: post.author, cover: post.cover }, canonical(path), fallbackImage),
+        blogPostingFromPost(
+          { title: heading, date: post.date, updatedAt: post.updatedAt, author: post.author, cover: post.cover, description: blogDescription(stripDevNotes(post.body || "")) || undefined },
+          canonical(path),
+          fallbackImage,
+        ),
+        // H23.6: Home > Blog > article, so search and AI answers show where the article sits.
+        breadcrumbList([
+          { name: "Tharkoo", path: "/" },
+          { name: "Blog", path: blogPath(paths) },
+          { name: heading, path },
+        ]),
       ]}
     />
   );

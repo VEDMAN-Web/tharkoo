@@ -19,6 +19,7 @@ import { ListingFrame } from "@/components/new/ListingFrame";
 import { cityHasRealAds } from "@/server/seo/real-ads";
 import { isTopCity } from "@/lib/seo/top-cities";
 import { canonical } from "@/lib/seo";
+import { itemListNode } from "@/lib/seo/schema";
 import { withPagination } from "@/lib/seo/pagination";
 import { ListingPager } from "@/components/new/ListingPager";
 import { pagerLabels } from "@/components/new/listing-pager";
@@ -173,7 +174,18 @@ export default async function CityAreasPage({ params, searchParams }: Props) {
         filters={frame.filters}
         activeCount={frame.activeCount}
       >
-        <JsonLd data={breadcrumbJsonLd(crumbs)} />
+        <JsonLd
+          data={[
+            breadcrumbJsonLd(crumbs),
+            // H23.6: the city's category pages as a list, so search and AI tools see what this city hub links to.
+            itemListNode({
+              url: canonical(joinPath(hub, city)),
+              items: data.categories
+                .filter((cat) => cat.slug)
+                .map((cat, index) => ({ url: canonical(placePath(cat.slug as string, city)), name: `${cat.name || cat.slug} in ${data.name}`, position: index + 1 })),
+            }),
+          ]}
+        />
           {latest.total > 0 ? (
             <section data-tk="city-latest">
               <h2 className="tkn-sr">Latest ads in {data.name}</h2>

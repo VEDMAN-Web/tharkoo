@@ -56,7 +56,7 @@ export function HomeAdCard({ ad, labels, order = 0, eager = false }: { ad: HomeA
   const slides = useMemo(() => cardSlides(photos, ad.videoUrl, ad.videoPoster), [photos, ad.videoUrl, ad.videoPoster]);
   // H17.1: a sample ad is not online and has no chat: nobody is behind it.
   const online = !ad.sample && Boolean(seller && seller.chatOn && seller.status === "online");
-  const { trackRef, videoRef, index, setIndex, calm, onScroll, step } = useCardSlider({ cardRef, slug: ad.slug, slides, order, anchored: Boolean(anchor), popVideoRef });
+  const { trackRef, videoRef, index, reach, setIndex, calm, onScroll, step } = useCardSlider({ cardRef, slug: ad.slug, slides, order, anchored: Boolean(anchor), popVideoRef });
 
   return (
     <article
@@ -68,7 +68,7 @@ export function HomeAdCard({ ad, labels, order = 0, eager = false }: { ad: HomeA
       {...cardHandlers}
     >
       <div className="tkh-ad-photo">
-        <SlideTrack slides={slides} href={ad.href} trackRef={trackRef} videoRef={videoRef} onScroll={onScroll} onTouch={calm} title={ad.title} place={ad.city} eager={eager} />
+        <SlideTrack slides={slides} href={ad.href} trackRef={trackRef} videoRef={videoRef} onScroll={onScroll} onTouch={calm} title={ad.title} place={ad.city} eager={eager} reach={reach} />
         {slides.length > 1 ? <span className="tkh-ad-count" aria-hidden="true">{index + 1}/{slides.length}</span> : null}
         {ad.slug ? (
           <SaveButton item={{ id: ad.slug, slug: ad.slug, title: ad.title, place: ad.city, photo: photos[0] ?? null, at: 0 }} className="tkh-heart" />
