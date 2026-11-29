@@ -1,5 +1,6 @@
 import { sampleNoteText } from "@/lib/seo/sample-note";
 import Link from "next/link";
+import { isTopCity } from "@/lib/seo/top-cities";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { MapPin } from "lucide-react";
@@ -122,7 +123,8 @@ export default async function CategoryHub({ params, searchParams }: Props) {
   // H17.4: Popular searches are real category + city pages that have ads, in other categories (this category's own cities are the Nearby list).
   const popularLinks = popularSearches(counts, new Map(allCategories.map((row) => [row.slug || "", row.name || ""])), new Map(cities.map((row) => [row.slug || "", row.name || ""])), { excludeCategory: cat.slug || category, max: 6 });
   const allowed = new Set(counts.filter((row) => row._id.categorySlug === category && row.n > 0).map((row) => row._id.citySlug));
-  const listed = allowed.size ? cities.filter((city) => allowed.has(city.slug || "")) : cities;
+  // H23.1: the top 100 cities are always linked, so Google finds their pages.
+  const listed = allowed.size ? cities.filter((city) => allowed.has(city.slug || "") || isTopCity(city.slug)) : cities;
   const ads = [
     ...(page === 1 ? stars : []),
     ...orderFeed(feed.items.filter((ad) => !stars.some((star) => star.slug && star.slug === ad.slug)), hourSeed()),

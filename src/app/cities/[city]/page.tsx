@@ -17,6 +17,7 @@ import { UiTextProvider } from "@/components/ui/AdCard";
 import { ListingCard, ListingGrid } from "@/components/new/ListingCards";
 import { ListingFrame } from "@/components/new/ListingFrame";
 import { cityHasRealAds } from "@/server/seo/real-ads";
+import { isTopCity } from "@/lib/seo/top-cities";
 import { canonical } from "@/lib/seo";
 import { withPagination } from "@/lib/seo/pagination";
 import { ListingPager } from "@/components/new/ListingPager";
@@ -67,7 +68,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       path: `${path}${suffix}`,
       canonicalUrl: canonical(`${path}${suffix}`),
       // H18.2: a city hub is indexed only when the city has at least one REAL ad; the Indexing rules switch still turns it off.
-      index: isCityOn(await getIndexing(), city) && (await cityHasRealAds(data.id)),
+      index: isCityOn(await getIndexing(), city) && (isTopCity(city) || (await cityHasRealAds(data.id))),
       follow: true,
     }),
   );

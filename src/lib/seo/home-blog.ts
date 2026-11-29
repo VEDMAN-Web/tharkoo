@@ -18,7 +18,8 @@ function cutAtWord(text: string, max: number): string {
 }
 
 export function blogDescription(body: string): string {
-  const flat = body.replace(/\s+/g, " ").trim();
+  // H23.2: an in-text link [words](/path/) reads as its words; a "## " heading line is not part of the description.
+  const flat = body.replace(/^## .*$/gm, "").replace(/\[([^\]]+)\]\(\/[^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
   const sentences = flat.split(/(?<=[.!?])\s+/).filter(Boolean);
   let out = "";
   for (const sentence of sentences) {

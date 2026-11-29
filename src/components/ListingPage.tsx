@@ -7,7 +7,7 @@ import { UiTextProvider } from "./ui/AdCard";
 import { ListingCard, ListingGrid } from "./new/ListingCards";
 import { EmptyState } from "./ui/EmptyState";
 import { JsonLd, breadcrumbJsonLd } from "@/lib/jsonld";
-import { itemListNode, webPageNode } from "@/lib/seo/schema";
+import { faqPage, itemListNode, webPageNode } from "@/lib/seo/schema";
 
 const SITE_NAME = "Tharkoo";
 import { canonical } from "@/lib/seo";
@@ -24,7 +24,8 @@ import { ListingPager } from "./new/ListingPager";
 import { LISTING_PAGE_SIZE, pagerLabels } from "./new/listing-pager";
 import "./blocks/blocks.css";
 
-export function ListingPageView({
+export function ListingPageView({
+
   intro,
   footer,
   crumbs,
@@ -46,7 +47,8 @@ export function ListingPageView({
   fallback,
   hideEmpty = false,
   pageName,
-}: {
+}: {
+
   h2?: string;
   intro?: string;
   footer?: string;
@@ -227,6 +229,8 @@ export function ListingPageView({
               name: displayTitle(ad.title),
             })),
           }),
+          // H23.3: the questions shown on the page are also given to search and AI engines.
+          ...(faqs.length ? [faqPage(faqs)] : []),
         ]}
       />
       {blocks.map((block, index) => (

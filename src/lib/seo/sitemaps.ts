@@ -10,6 +10,7 @@ import { isCityAlias } from "@/lib/seo/district-alias";
 import { addressesFor } from "@/server/listings/ad-code";
 import { demoOwnerId, DEMO_SLUG } from "@/server/listings/demo-ads";
 import { notSampleClause } from "@/server/seo/real-ads";
+import { isTopCity } from "@/lib/seo/top-cities";
 import { getIndexing, isCategoryOn, isCityOn } from "@/server/seo/indexing";
 
 /** Listing shards hold only the three indexable page types (category, category+city, category+city+area). */
@@ -170,9 +171,10 @@ export async function shardEntries(shard: SitemapShard, page = 1): Promise<Sitem
     if (shard === "cities") {
       for (const cat of cats) {
         for (const state of states) if (state.slug && realState.has(`${String(cat._id)}|${String((state as { id?: unknown; _id?: unknown }).id ?? (state as { _id?: unknown })._id)}`)) urls.push({ loc: loc(placePath(cat.slug!, state.slug)), lastmod: newest(placeDate.get(`state:${state.slug}`), categoryDate.get(cat.slug!)) });
-        for (const city of onCities) if (lastBy.has(`${String(cat._id)}|${city.id}`)) urls.push({ loc: loc(placePath(cat.slug!, city.slug!)), lastmod: newest(placeDate.get(`city:${city.slug}`), categoryDate.get(cat.slug!), lastBy.get(`${String(cat._id)}|${city.id}`)) });
+        // H23.1: the top 100 cities are listed in every category even before a real ad.
+        for (const city of onCities) if (lastBy.has(`${String(cat._id)}|${city.id}`) || isTopCity(city.slug)) urls.push({ loc: loc(placePath(cat.slug!, city.slug!)), lastmod: newest(placeDate.get(`city:${city.slug}`), categoryDate.get(cat.slug!), lastBy.get(`${String(cat._id)}|${city.id}`)) });
       }
-      for (const city of onCities) if (realCity.has(String(city.id))) urls.push({ loc: loc(joinPath(citiesPath(paths), city.slug)), lastmod: stamp(placeDate.get(`city:${city.slug}`)) });
+      for (const city of onCities) if (realCity.has(String(city.id)) || isTopCity(city.slug)) urls.push({ loc: loc(joinPath(citiesPath(paths), city.slug)), lastmod: stamp(placeDate.get(`city:${city.slug}`)) });
       return urls;
     }
     const cityById = new Map(onCities.map((city) => [city.id, city]));
