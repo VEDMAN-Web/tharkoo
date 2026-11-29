@@ -195,6 +195,12 @@ describe("Cloudinary video path", () => {
       remote.set(badAsset!.objectKey, { bytes: 1000, format: "mp4", duration: 75 });
       await expect(completeMedia(userId, bad.mediaId, "r")).rejects.toThrow(/longer than 60 seconds/);
       expect(destroyed).toContain(badAsset!.objectKey);
+
+      // H22.9: a phone clip whose length Cloudinary does not report is accepted, not refused as unreadable.
+      const phone = await signMedia(userId, { listingId, contentType: "video/mp4", byteSize: 1000, kind: "video" }, "r");
+      const phoneAsset = await MediaAsset.findById(phone.mediaId);
+      remote.set(phoneAsset!.objectKey, { bytes: 1000, format: "mp4", duration: 0 });
+      expect((await completeMedia(userId, phone.mediaId, "r")).status).toBe("cleared");
     } finally {
       delete process.env.CLOUDINARY_CLOUD_NAME;
       delete process.env.CLOUDINARY_API_KEY;
