@@ -69,7 +69,7 @@ export function LegalView({
             <section key={section.id} id={section.id === "intro" ? undefined : section.id}>
               {section.heading ? <h2>{section.heading}</h2> : null}
               {section.paragraphs.map((paragraph, index) => (
-                <p key={`${section.id}-${index}`}>{paragraph}</p>
+                <p key={`${section.id}-${index}`}>{withLinks(paragraph)}</p>
               ))}
             </section>
           ))}
@@ -84,3 +84,24 @@ export function LegalView({
     </>
   );
 }
+
+/** H23.2: an article paragraph may link inside the site with [words](/path/). Only site paths become links; anything else stays text. */
+const LINK = /\[([^\]]{1,120})\]\((\/[a-z0-9\-/]*)\)/g;
+
+export function withLinks(paragraph: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  let last = 0;
+  for (const match of paragraph.matchAll(LINK)) {
+    const at = match.index ?? 0;
+    if (at > last) out.push(paragraph.slice(last, at));
+    out.push(
+      <Link key={at} href={match[2]} prefetch={false}>
+        {match[1]}
+      </Link>,
+    );
+    last = at + match[0].length;
+  }
+  if (last < paragraph.length) out.push(paragraph.slice(last));
+  return out;
+}
+

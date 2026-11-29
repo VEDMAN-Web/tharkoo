@@ -43,7 +43,7 @@ const ANGLES: Record<string, Angle> = {
       { q: `How do I find a good spa in ${city}?`, a: `Browse the Spa & Salon ads for ${city} on ${site}, compare the photos, services and areas, and contact the spa directly to ask about timings and prices.` },
       { q: `Can I find a salon near me in ${city}?`, a: `Yes. Ads show the area of ${city} where the salon or spa is based, so you can pick one close to you.` },
       { q: `How can my spa or salon in ${city} get more customers?`, a: `Post an ad on ${site} with clear photos and your services. Your first ads are free, and you can promote an ad to the top of the ${city} page for more views.` },
-      { q: `Does ${site} allow adult services?`, a: `No. Spa and salon ads must be for genuine wellness, massage and beauty services only. Ads offering anything else are removed.` },
+      { q: `What kind of spa ads are allowed on ${site}?`, a: `Only genuine wellness, massage and beauty services. Ads that offer anything else are removed.` },
     ],
   },
   transgender: {
