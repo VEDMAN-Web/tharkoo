@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "@/lib/jsonld";
 import { getBlog } from "@/lib/queries";
 import { canonical } from "@/lib/seo";
-import { blogPostingFromPost, breadcrumbList, webPageNode } from "@/lib/seo/schema";
+import { articleFaq, blogPostingFromPost, breadcrumbList, webPageNode } from "@/lib/seo/schema";
 import { defaultOgImage } from "@/lib/seo-site";
 import { blogDescription } from "@/lib/seo/home-blog";
 import { Container } from "@/components/ui/Container";
@@ -60,6 +60,11 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           { name: "Blog", path: blogPath(paths) },
           { name: heading, path },
         ]),
+        // H23.6: the article's question headings and their answers, for answer engines.
+        ...(() => {
+          const faq = articleFaq(stripDevNotes(post.body || ""));
+          return faq ? [faq] : [];
+        })(),
       ]}
     />
   );

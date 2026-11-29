@@ -35,6 +35,8 @@ export function organizationNode(name: string, extra?: { logo?: string; sameAs?:
     alternateName: ["Tharkoo.com"],
     description: ORGANIZATION_DESCRIPTION,
     areaServed: { "@type": "Country", name: "India" },
+    // H23.6: what the brand is about, in the words people search with, so AI answers file Tharkoo under the right topics.
+    knowsAbout: ["Local classified ads in India", "Meetups and making friends", "Spa and salon services", "LGBTQ+ community", "Online safety when meeting people"],
     url: canonical("/"),
     ...(extra?.logo ? { logo: extra.logo } : {}),
     ...(sameAs.length ? { sameAs } : {}),
@@ -196,7 +198,8 @@ export function organizationFromSettings(
 }
 
 export function aboutPageNode(name: string, path = "/cms/about/") {
-  return { "@context": "https://schema.org", "@type": "AboutPage", name, url: canonical(path) };
+  // H23.6: the About page is about the brand: it points at the same Organization every page uses.
+  return { "@context": "https://schema.org", "@type": "AboutPage", name, url: canonical(path), mainEntity: { "@id": organizationId() }, isPartOf: { "@id": siteId() } };
 }
 
 export function contactPageNode(name: string, path = "/contact/") {
@@ -318,4 +321,17 @@ export function publicPath(path: string) {
   const next = params.toString();
   const clean = root.endsWith("/") ? root : `${root}/`;
   return next ? `${clean}?${next}` : clean;
+}
+
+/** H23.6: the question headings of an article ("## How do I ...?") and the text under each, as a FAQPage. Null when it has none. */
+export function articleFaq(body: string) {
+  const items: { q: string; a: string }[] = [];
+  const parts = body.split(/^## /m).slice(1);
+  for (const part of parts) {
+    const [head = "", ...rest] = part.split("\n");
+    const q = head.trim();
+    const a = rest.join(" ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
+    if (q.endsWith("?") && a) items.push({ q, a });
+  }
+  return items.length ? faqPage(items) : null;
 }

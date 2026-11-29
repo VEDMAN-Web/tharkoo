@@ -70,3 +70,14 @@ describe("H23.6 blog article schema", () => {
     expect(node).toMatchObject({ description: "Short summary.", inLanguage: "en-IN" });
   });
 });
+
+describe("H23.6 article FAQ", () => {
+  it("turns question headings and the text under them into a FAQPage", async () => {
+    const { articleFaq } = await import("@/lib/seo/schema");
+    const faq = articleFaq("Intro.\n\n## Is it free?\nYes, the first 3 ads are [free](/help/credits/).\n\n## Post a meetup ad\nText.\n");
+    expect(faq?.["@type"]).toBe("FAQPage");
+    expect(faq?.mainEntity).toHaveLength(1);
+    expect(JSON.stringify(faq)).toContain("Yes, the first 3 ads are free.");
+    expect(articleFaq("## Plain heading\nText")).toBeNull();
+  });
+});
