@@ -105,7 +105,7 @@ export function DetailPane({
     router.refresh();
   }
 
-  /** Leaving People turns off the adults-only check and the no-video rule, so the admin is asked first (H10.1). */
+  /** Leaving People turns off the adults-only check, so the admin is asked first (H10.1). */
   const leavingPeople = baseDetails.kind === "people" && details.kind !== "people";
 
   async function save(confirmedPeopleOff = false): Promise<boolean> {
@@ -250,7 +250,7 @@ export function DetailPane({
       <ReasonDialog
         open={askingPeopleOff}
         title="Change this category's kind?"
-        body={<p>This turns off the adults-only check and the no-video rule for this category. Continue?</p>}
+        body={<p>This turns off the adults-only check for this category. Continue?</p>}
         confirmLabel="Continue"
         danger
         onCancel={() => setAskingPeopleOff(false)}

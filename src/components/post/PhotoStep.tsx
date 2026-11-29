@@ -30,7 +30,6 @@ export function PhotoStep({
   onNext,
   onMedia,
   onBusy,
-  allowVideo = true,
 }: {
   listingId: string;
   copy: PostCopy;
@@ -38,8 +37,6 @@ export function PhotoStep({
   onNext?: () => void;
   onMedia?: (media: DraftMedia) => void;
   onBusy?: (busy: boolean) => void;
-  /** FIX-1: false for a listing about people, which never holds a video. */
-  allowVideo?: boolean;
 }) {
   const t = useT();
   const [draft, setDraft] = useState<DraftMedia | null>(null);
@@ -353,7 +350,6 @@ export function PhotoStep({
   }
 
   function videoButton() {
-    if (!allowVideo) return null;
     return (
       <label className="tkph-btn" aria-disabled={busy || atLimit}>
         <Video size={18} aria-hidden="true" focusable="false" />
@@ -405,7 +401,6 @@ export function PhotoStep({
             {cameraButton()}
             {videoButton()}
           </div>
-          {allowVideo ? null : <p className="tkph-hint" data-tk="no-video">{t("post.photo.noVideo")}</p>}
         </div>
         <p className="tkph-tip" data-tk="photo-tip"><Info size={18} aria-hidden="true" focusable="false" /><span>{t("post.v2.ph.tip")}</span></p>
         </>
