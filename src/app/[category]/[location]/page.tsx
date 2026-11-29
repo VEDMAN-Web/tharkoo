@@ -77,7 +77,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   ]);
   if (!cat || !loc) return {};
   const hubMin = hubMinimum(await getIndexing(), cat, loc.slug || location);
-  const top = loc.kind !== "state" && isTopCity(loc.slug || location);
+  const top = isTopCity(loc.slug || location);
   const feed = await getFeed(
     loc.kind === "state"
       ? { categorySlug: category, stateSlug: location }
@@ -147,7 +147,7 @@ export default async function LocationPage({ params, searchParams }: Props) {
   const [cat, loc] = await Promise.all([getCategory(category), getLocationBySlug(location)]);
   if (!cat || !loc || (loc.kind !== "city" && loc.kind !== "state")) notFound();
   const hubMin = hubMinimum(await getIndexing(), cat, loc.slug || location);
-  const top = loc.kind !== "state" && isTopCity(loc.slug || location);
+  const top = isTopCity(loc.slug || location);
   if ((cat.slug && cat.slug !== category) || (loc.slug && loc.slug !== location)) {
     permanentRedirect(placePath(cat.slug || category, loc.slug || location));
   }

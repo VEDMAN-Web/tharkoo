@@ -12,7 +12,7 @@ export const TOP_CITIES: readonly string[] = [
   "thiruvananthapuram", "bhiwandi", "saharanpur", "gorakhpur", "guntur", "bikaner", "amravati", "noida", "jamshedpur", "bhilai",
   "cuttack", "firozabad", "kochi", "nellore", "bhavnagar", "dehradun", "durgapur", "asansol", "rourkela", "nanded",
   "kolhapur", "ajmer", "kalaburagi", "jamnagar", "ujjain", "siliguri", "jhansi", "ulhasnagar", "jammu", "sangli",
-  "mangaluru", "erode", "belgaum", "tirunelveli", "gaya", "udaipur", "kozhikode", "akola", "kurnool", "new-delhi",
+  "mangaluru", "erode", "belgaum", "tirunelveli", "gaya", "udaipur", "kozhikode", "akola", "kurnool", "puducherry",
 ];
 
 const TOP = new Set(TOP_CITIES);
