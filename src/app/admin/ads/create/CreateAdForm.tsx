@@ -22,6 +22,7 @@ interface FormState {
   categoryId: string;
   subcategoryId: string;
   place: PlaceChoice;
+  nickname: string;
   title: string;
   description: string;
   price: string;
@@ -35,6 +36,7 @@ const EMPTY: FormState = {
   categoryId: "",
   subcategoryId: "",
   place: NO_PLACE,
+  nickname: "",
   title: "",
   description: "",
   price: "",
@@ -109,6 +111,11 @@ function Details({ form, options, onChange }: { form: FormState; options: AdForm
         </label>
       ) : null}
       <label style={{ display: "grid", gap: 4 }}>
+        <span className="adm-field-label">Name on the ad</span>
+        <input {...input} value={form.nickname} maxLength={40} onChange={(event) => onChange({ nickname: event.target.value })} />
+        <span className="adm-field-help">Shown at the top of the ad with the age, e.g. Asha, 26. Blank uses the account name.</span>
+      </label>
+      <label style={{ display: "grid", gap: 4 }}>
         <span className="adm-field-label">Title *</span>
         <input {...input} value={form.title} maxLength={140} onChange={(event) => onChange({ title: event.target.value })} />
         <span className="adm-field-help">At least 5 letters or numbers.</span>
@@ -132,6 +139,7 @@ function requestBody(form: FormState, fields: AdFormOptions["categories"][number
     subcategoryId: form.subcategoryId,
     cityId: form.place.cityId,
     districtId: form.place.districtId,
+    nickname: form.nickname.trim(),
     title: form.title,
     description: form.description,
     price: price === "" ? null : Number(price),

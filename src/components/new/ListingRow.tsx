@@ -70,6 +70,7 @@ export function ListingRow({ ad, labels, order = 0, eager = false }: { ad: Listi
         <span className="tk-row-mark" aria-hidden>{labels.watermark}</span>
       </div>
       <div className="tk-row-body">
+        {ad.byline ? <p className="tk-ad-byline" data-tk="ad-byline">{ad.byline}</p> : null}
         <div className="tk-row-titlerow">
           <h3 className="tk-row-title">
             <Link href={ad.href} prefetch={false} className="tkh-ad-link" data-ad-link>

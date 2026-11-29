@@ -267,6 +267,11 @@ function Screen({ ad, history }: { ad: StaffAd; history: AdHistory }) {
               <div className="adm-ae-sec-head"><h2 id="ae-basics">Basics</h2><p>What buyers see first.</p></div>
               <div className="adm-ae-sec-body">
                 <div className="adm-k-field">
+                  <label className="adm-k-label adm-k-lab" htmlFor="ae-nickname"><span>Name on the ad</span><span className="adm-k-count">{values.nickname.length} / 40</span></label>
+                  <input id="ae-nickname" className="adm-k-input" disabled={!edit} maxLength={40} value={values.nickname} onChange={(event) => setValue("nickname", event.target.value)} />
+                  <p className="adm-k-help">Shown at the top of the ad with the age, e.g. Asha, 26. Blank uses the account name.</p>
+                </div>
+                <div className="adm-k-field">
                   <label className="adm-k-label adm-k-lab" htmlFor="ae-title"><span>Title<span className="adm-k-req" aria-hidden="true"> *</span></span><span className="adm-k-count">{values.title.length} / {TITLE_MAX}</span></label>
                   <input id="ae-title" className="adm-k-input" disabled={!edit} maxLength={TITLE_MAX} value={values.title} aria-invalid={errors.title ? true : undefined} aria-describedby={errors.title ? "ae-title-e" : undefined} onChange={(event) => setValue("title", event.target.value)} />
                   {errors.title ? <p className="adm-k-err" id="ae-title-e">{errors.title}</p> : null}

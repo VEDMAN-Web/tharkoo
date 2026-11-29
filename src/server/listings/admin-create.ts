@@ -82,6 +82,8 @@ export const adminAdSchema = z.object({
   subcategoryId: z.string().trim().max(64).default(""),
   cityId: objectId,
   districtId: z.string().trim().max(64).default(""),
+  /** H22.6: the name shown at the top of the ad. Blank uses the owner account name. */
+  nickname: z.string().trim().max(40).default(""),
   title: z.string().max(400),
   description: z.string().max(10000),
   price: z.number().int().min(0).max(PRICE_MAX).nullable().optional(),
@@ -253,7 +255,7 @@ async function writeAd(actor: ImportActor, input: ParsedAd, owner: Owner, resolv
   const id = draft.id as string;
   try {
     await patchListing(id, owner.id, { stage: "basics", title, description }, requestId);
-    await patchListing(id, owner.id, { stage: "details", attributes: resolved.attributes, price: input.price ?? undefined, contact: { acceptForm: true } }, requestId);
+    await patchListing(id, owner.id, { stage: "details", attributes: resolved.attributes, price: input.price ?? undefined, ...(input.nickname ? { nickname: input.nickname } : {}), contact: { acceptForm: true } }, requestId);
     if (input.photoIds.length) await attachPhotos(id, input.photoIds);
     if (input.videoIds.length) await MediaAsset.updateMany({ _id: { $in: input.videoIds } }, { $set: { listingId: new Types.ObjectId(id) } });
     await finalise(id, input.status, actor);

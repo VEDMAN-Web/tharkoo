@@ -70,6 +70,8 @@ export interface ListingDoc extends BaseDoc {
   title?: string;
   description?: string;
   displayName?: string;
+  /** H22.6: the name shown at the top of the ad (the name typed on the ad, else the account name). */
+  posterName?: string;
   age?: number;
   /** Asking price, when the ad has one. */
   price?: number | null;

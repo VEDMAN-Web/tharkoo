@@ -37,6 +37,8 @@ export type AdField = {
 };
 
 export type StaffAdValues = {
+  /** H22.6: the name shown at the top of the ad. */
+  nickname: string;
   title: string;
   description: string;
   price: number | "";
@@ -86,6 +88,7 @@ export function valuesOf(source: Doc): StaffAdValues {
   const attributes = source.attributes && typeof source.attributes === "object" && !Array.isArray(source.attributes) ? (source.attributes as Record<string, unknown>) : {};
   const ids = (value: unknown) => (Array.isArray(value) ? value.map((item) => String(item)) : []);
   return {
+    nickname: String(source.nickname ?? ""),
     title: String(source.title ?? ""),
     description: String(source.description ?? ""),
     price,
@@ -105,6 +108,7 @@ type Settable = { set(path: string, value: unknown): unknown; markModified(path:
 /** Puts a full set of values on a listing document. The edit and its undo both use it, so they cannot drift apart. */
 export function setListingValues(listing: Settable, values: StaffAdValues) {
   const id = (value: string) => (value ? new Types.ObjectId(value) : undefined);
+  listing.set("nickname", values.nickname || undefined);
   listing.title = values.title;
   listing.description = values.description;
   listing.set("price", values.price === "" ? undefined : values.price);
@@ -229,7 +233,7 @@ async function checkedMedia(listing: { ownerId: unknown }, current: StaffAdValue
 }
 
 /** One edit by staff or one restore of an older version: the same checks, a new version, and an undo that holds the values before. */
-export type EditInput = { title: unknown; description: unknown; price: unknown; attributes: unknown; categoryId?: unknown; subcategoryId?: unknown; stateId?: unknown; cityId?: unknown; districtId?: unknown; mediaIds?: unknown };
+export type EditInput = { nickname?: unknown; title: unknown; description: unknown; price: unknown; attributes: unknown; categoryId?: unknown; subcategoryId?: unknown; stateId?: unknown; cityId?: unknown; districtId?: unknown; mediaIds?: unknown };
 
 async function applyEdit(ctx: AdminCtx, id: string, next: EditInput, label: string): Promise<Applied & { eventId: string; undoUntil: string | null }> {
   await connectDb();
@@ -249,6 +253,7 @@ async function applyEdit(ctx: AdminCtx, id: string, next: EditInput, label: stri
   if (!places.cityId) throw new ValidationError("Invalid request", { cityId: ["Choose a city."] });
   for (const key of ["stateId", "cityId", "districtId"] as const) if (places[key] && places[key] !== current[key]) await requirePlace(places[key], key);
   const media = await checkedMedia(listing, current, next.mediaIds);
+  const nickname = next.nickname === undefined ? current.nickname : String(next.nickname ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
   const title = cleanTitle(next.title);
   const description = cleanDescription(next.description);
   const price = parsePrice(next.price === "" ? null : next.price);
@@ -264,9 +269,9 @@ async function applyEdit(ctx: AdminCtx, id: string, next: EditInput, label: stri
     }
     throw new ValidationError("Check the highlighted fields", fields);
   }
-  await assertCleanText([title, description, ...Object.values(attributes).filter((value): value is string => typeof value === "string")]);
+  await assertCleanText([nickname, title, description, ...Object.values(attributes).filter((value): value is string => typeof value === "string")]);
   const before = current;
-  const after: StaffAdValues = { title, description, price: price ?? "", attributes, categoryId, subcategoryId, ...places, ...media };
+  const after: StaffAdValues = { nickname, title, description, price: price ?? "", attributes, categoryId, subcategoryId, ...places, ...media };
   if (JSON.stringify(before) === JSON.stringify(after)) return { id, changed: false, title, eventId: "", undoUntil: null };
   const written = await adminWrite<Applied>(ctx, {
     perm: "ads.edit",

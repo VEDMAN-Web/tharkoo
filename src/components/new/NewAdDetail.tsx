@@ -95,6 +95,7 @@ export function NewAdDetail({
   paymentsLive = false,
   alternatives = [],
   sellerName = "",
+  byline = "",
   sellerPhoto = null,
   texts,
 }: {
@@ -118,6 +119,8 @@ export function NewAdDetail({
   paymentsLive?: boolean;
   alternatives?: AdPopupAlt[];
   sellerName?: string;
+  /** H22.6: name and age above the title, e.g. "Asha, 26". */
+  byline?: string;
   /** The advertiser's profile photo, when they added one. */
   sellerPhoto?: string | null;
   texts?: UiTextMap;
@@ -175,6 +178,7 @@ export function NewAdDetail({
             <div className="tkn-ad-main">
               <NewGallery photos={photos} videos={videos} title={title} place={district || city} isNew={isRecent(ad)} />
               <article className="tkn-ad-card" data-tk="ad-summary">
+                {byline ? <p className="tk-ad-byline tkn-ad-byline" data-tk="ad-byline">{byline}</p> : null}
                 <div className="tkn-ad-titlerow">
                   <h1>{title}</h1>
                   <AdActions {...actionProps} icons />

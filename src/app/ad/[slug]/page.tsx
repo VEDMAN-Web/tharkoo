@@ -1,3 +1,4 @@
+import { adByline } from "@/lib/ad-byline";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { AdDetail } from "@/components/AdDetail";
@@ -106,9 +107,10 @@ export default async function AdPage({ params }: Props) {
   }
   const ad = await getListingBySlug(slug);
   if (!ad) notFound();
-  const row = (await Listing.findOne({ slug: ad.slug }).select("_id attributes publishedAt expiresAt ownerId code +contact").lean()) as {
+  const row = (await Listing.findOne({ slug: ad.slug }).select("_id attributes publishedAt expiresAt ownerId code nickname +contact").lean()) as {
     contact?: { phone?: string; whatsapp?: string };
     code?: string;
+    nickname?: string;
     _id?: unknown;
     ownerId?: unknown;
     attributes?: unknown;
@@ -178,7 +180,8 @@ export default async function AdPage({ params }: Props) {
       {newDesign ? (
         <NewAdDetail
           ad={adView}
-          sellerName={publicSellerName(owner?.displayName)}
+          sellerName={row?.nickname?.trim() || publicSellerName(owner?.displayName)}
+          byline={adByline(row?.nickname?.trim() || (ad.sample ? "" : publicSellerName(owner?.displayName)), (row?.attributes as { age?: unknown } | undefined)?.age)}
           sellerPhoto={owner?.avatarUrl ?? null}
           categoryName={catName}
           related={plain(related)}
