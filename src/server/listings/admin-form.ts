@@ -1,5 +1,6 @@
 import { connectDb } from "@/lib/db";
-import { kindMaxPhotos } from "@/server/categories/kinds";
+import { isPeopleListing, kindMaxPhotos } from "@/server/categories/kinds";
+import { PEOPLE_AGE_FIELD } from "@/server/categories/people-age";
 import { listSubcategories } from "@/server/categories/public";
 import { adPhotoLimit } from "@/server/listings/admin-create";
 import { Category, Location, type CategoryDoc } from "@/server/models";
@@ -62,11 +63,16 @@ function fieldOf(field: FieldRow): AdFormField {
   };
 }
 
-function visibleFields(fields: CategoryDoc["fields"]): AdFormField[] {
-  return (fields ?? [])
+function visibleFields(row: CategoryRow): AdFormField[] {
+  const fields = (row.fields ?? [])
     .filter((field) => field.enabled !== false)
     .sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
     .map(fieldOf);
+  // H22.5: a people category always needs an Age (18 to 99) on the server (H10.1), so the form shows the box too.
+  if (isPeopleListing(row) && !(row.fields ?? []).some((field) => field.key === "age")) {
+    fields.push({ ...fieldOf(PEOPLE_AGE_FIELD as FieldRow), min: PEOPLE_AGE_FIELD.min ?? 18, max: PEOPLE_AGE_FIELD.max ?? 99 });
+  }
+  return fields;
 }
 
 async function categoriesForForm(): Promise<AdFormCategory[]> {
@@ -81,7 +87,7 @@ async function categoriesForForm(): Promise<AdFormCategory[]> {
         slug: row.slug,
         photoLimit: adPhotoLimit(row.importMaxPhotos ?? (await kindMaxPhotos(row.kind))),
         subcategories: subs.map((sub) => ({ id: sub.id, name: sub.name })),
-        fields: visibleFields(row.fields),
+        fields: visibleFields(row),
       };
     }),
   );
