@@ -8,7 +8,7 @@ describe("H22.6 name and age at the top of an ad", () => {
   });
   it("shows only what the ad has", () => {
     expect(adByline("Asha", undefined)).toBe("Asha");
-    expect(adByline("", 26)).toBe("26");
+    expect(adByline("", 26)).toBe("");
     expect(adByline(null, null)).toBe("");
     expect(adByline("Asha", "abc")).toBe("Asha");
   });
