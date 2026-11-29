@@ -1,4 +1,5 @@
 "use client";
+import { CARD_PAYMENTS } from "@/lib/pay-methods";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -155,7 +156,7 @@ export function BuyCreditsDialog({ need, price, plan, balance, publishText, onPa
     const what = chosen ? { packId: chosen.id } : { wallet: "ad", amountInr: typed };
     const res = await api<{ paymentId: string; checkoutPath: string }>("/api/payments/recharge", {
       method: "POST",
-      body: JSON.stringify({ ...what, method: "card", returnTo: back, idempotencyKey: idempotencyKey(chosen ? chosen.id : `ad-${typed}`) }),
+      body: JSON.stringify({ ...what, method: CARD_PAYMENTS ? "card" : "crypto", returnTo: back, idempotencyKey: idempotencyKey(chosen ? chosen.id : `ad-${typed}`) }),
     });
     setBusy(false);
     if (!res.ok) {
