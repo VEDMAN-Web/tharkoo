@@ -97,7 +97,9 @@ function chromeData(shell: Shell, signIn: ChromeData["signIn"]): ChromeData {
     footerLinks: plain(navLinks(site.footerLinks)),
     socialLinks: plain(legacySocials.map((item) => ({ label: item.label, href: item.href }))),
     categories: plain(categories.map((c) => ({ slug: c.slug || "", name: c.name || "" }))),
-    cities: plain(cities.map((c) => ({ slug: c.slug || "", name: c.name || "", stateSlug: c.stateSlug }))),
+    // H23.8: the new design never reads this list (its search loads cities from /api/locations when it opens), so it is
+    // not sent with every page (~60 KB). The old design's header still uses it.
+    cities: shell.newDesign ? [] : plain(cities.map((c) => ({ slug: c.slug || "", name: c.name || "", stateSlug: c.stateSlug }))),
     cityCount: cities.length,
     countries: plain(countries),
     user,
