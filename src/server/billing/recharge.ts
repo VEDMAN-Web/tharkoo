@@ -244,6 +244,9 @@ async function passimpayInvoiceUrl(paymentId: string) {
   }
 }
 
+/** H22.8: how far below the price (as a share) a PassimPay "paid" invoice may read and still count as paid in full. */
+export const PAID_SHORTFALL_ALLOWED = 0.01;
+
 /**
  * H18.1: settles a pending PassimPay payment by asking PassimPay (orderStatus). Only "paid" adds credits, through the same
  * applyWebhook path as every other payment (idempotent: one credit per payment). A rupee amount below the price is not credited.
@@ -261,7 +264,9 @@ export async function settlePassimpay(paymentId: string, requestId: string): Pro
   const result = await orderStatus(row.providerRef);
   if (result.status === "wait") return lateCheck ? "failed" : "wait";
   if (result.status === "paid") {
-    if (result.currency === "INR" && result.amountPaid + 0.005 < row.amount) {
+    // H22.8: PassimPay converts the coin back to rupees at its own rate, so a full payment can read a little under the price
+    // (999.35 for 1000). Up to 1% short of a "paid" invoice is a full payment; more is still treated as underpaid.
+    if (result.currency === "INR" && result.amountPaid < row.amount * (1 - PAID_SHORTFALL_ALLOWED)) {
       await audit.append({ actorId: null, actorType: "system", action: "recharge.passimpay_underpaid", targetType: "payment", targetId: paymentId, requestId, after: { amountPaid: result.amountPaid, amount: row.amount } });
       return "wait";
     }
