@@ -413,3 +413,5 @@
 /* H22.11: in the hover pop-out the TOP / Super Top badge keeps the top-left corner; the photo count moves to the top-right. */
 .tkh-pop-photo > .tk-row-tier { z-index: 3; }
 .tkh-pop-photo:has(> .tk-row-tier) .tkh-ad-count { left: auto; right: 12px; }
+/* H22.11: the hover pop-out shows the description in 3 lines ending in "..."; the full text is on the ad page. */
+.tk-pop-desc { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
