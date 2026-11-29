@@ -48,3 +48,8 @@ export function listingTagSections(tags: unknown) {
     { title: "Where", icon: "map" as const, items: asArr(t.tag2) },
   ].filter((s) => s.items.length);
 }
+
+/** H23.5: ad cards and the hover pop-out show photos at most ~320 px wide, so they load a 640 px copy, not the 1280 px one. */
+export function cardPhoto(src: string): string {
+  return src.replace("/image/upload/c_limit,w_1280,f_auto,q_auto/", "/image/upload/c_limit,w_640,f_auto,q_auto/");
+}

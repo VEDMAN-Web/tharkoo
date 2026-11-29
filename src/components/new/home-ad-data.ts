@@ -1,6 +1,6 @@
 import type { ListingDoc } from "@/lib/models";
 import { displayTitle, prettyPlace } from "@/lib/format";
-import { safePhoto } from "@/lib/media";
+import { cardPhoto, safePhoto } from "@/lib/media";
 import { adHref, applyPrefixes, categoryPath, placePath, type UrlPaths } from "@/lib/urls";
 import type { HomeAdCardData } from "./HomeAdCard";
 import { adByline } from "@/lib/ad-byline";
@@ -11,6 +11,7 @@ export function homeAdCardData(ad: ListingDoc, categoryNames: Map<string, string
   const photos = (ad.photos || [])
     .map((src) => safePhoto(src))
     .filter((src): src is string => Boolean(src))
+    .map(cardPhoto)
     .slice(0, HOME_AD_PHOTOS_MAX);
   const categorySlug = ad.categorySlug || "";
   const categoryHref = applyPrefixes(categoryPath(categorySlug), paths);

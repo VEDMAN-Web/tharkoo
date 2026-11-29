@@ -9,6 +9,7 @@ import type { AdminCtx } from "@/server/admin/context";
 import { adminWrite } from "@/server/admin/write";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/server/http";
 import { Banner, BannedWord, BlogPost, Category, FeatureFlag, HelpArticle } from "@/server/models";
+import { queueIndexNow } from "@/server/indexnow/ping";
 
 type Doc = Record<string, unknown>;
 const MODELS = { BannedWord, Banner, BlogPost, FeatureFlag, HelpArticle } as unknown as Record<KindConfig["model"], MongooseModel<Doc>>;
@@ -193,6 +194,11 @@ export async function saveRecord(ctx: AdminCtx, kind: RecordKind, input: { id?: 
     },
   });
   await afterWrite();
+  // H23.4: a published blog article is sent to Bing and the other IndexNow engines straight away.
+  if (config.model === "BlogPost") {
+    const post = await BlogPost.findById(written.result.id).select("slug status").lean<{ slug?: string; status?: string } | null>();
+    if (post?.slug && (post.status ?? "published") === "published") queueIndexNow([`/blog/${post.slug}/`]);
+  }
   return { ...written.result, created: !id, eventId: written.eventId, undoUntil: written.undoUntil };
 }
 
