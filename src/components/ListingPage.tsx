@@ -6,6 +6,7 @@ import Link from "next/link";
 import { UiTextProvider } from "./ui/AdCard";
 import { ListingCard, ListingGrid } from "./new/ListingCards";
 import { EmptyState } from "./ui/EmptyState";
+import { withLinks } from "./new/LegalView";
 import { JsonLd, breadcrumbJsonLd } from "@/lib/jsonld";
 import { faqPage, itemListNode, webPageNode } from "@/lib/seo/schema";
 
@@ -189,7 +190,7 @@ export function ListingPageView({
       {intro
         ? intro.split(/\n+/).map((part) => (
             <p key={part.slice(0, 24)} className="tk-seo-foot">
-              {part}
+              {withLinks(part)}
             </p>
           ))
         : null}

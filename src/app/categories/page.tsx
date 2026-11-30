@@ -13,8 +13,8 @@ import { CategoriesView, type CategoryCard } from "@/components/h714/CategoriesV
 export const revalidate = 300;
 
 export const metadata = pageMetadata({
-  title: "Categories on Tharkoo: dating, jobs, homes and more | Tharkoo",
-  description: "Browse every Tharkoo classified category, from dating and jobs to homes, vehicles, pets, and local services.",
+  title: "Categories on Tharkoo: Meetups, Spa & Salon, LGBTQ+ Community | Tharkoo",
+  description: "Browse every Tharkoo category: Meetups to meet new people, Spa & Salon for wellness and beauty, and the LGBTQ+ Community, in cities across India.",
   path: "/categories/",
 });
 

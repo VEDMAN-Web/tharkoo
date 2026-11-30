@@ -11,6 +11,16 @@ export interface CityGuideInput {
   districts?: string[];
   count?: number;
   site?: string;
+  /** H24.3: a matching article; the intro links to it so readers and Google find the guide. */
+  article?: { href: string; title: string } | null;
+}
+
+/** H24.3: which guide a city page links to, most specific first. */
+export function guideSlugs(categorySlug: string, citySlug: string): string[] {
+  if (categorySlug === "meetups") return [`how-to-meet-new-people-in-${citySlug}`, "how-to-make-friends-in-a-new-city-in-india"];
+  if (categorySlug === "spa") return ["how-to-choose-a-good-spa-in-india"];
+  if (categorySlug === "transgender") return ["lgbtq-community-in-india-how-to-connect"];
+  return [];
 }
 
 interface Angle {
@@ -95,7 +105,8 @@ export function cityGuide(input: CityGuideInput): LandingCopy {
   const areaLine = areas.length ? ` Ads come from across the city, including ${areas.join(", ")}.` : "";
   const count = input.count ?? 0;
   const liveLine = count > 0 ? ` Right now ${count} live ${count === 1 ? "ad is" : "ads are"} listed here, newest and promoted ads first.` : " New ads appear here as soon as they are posted, with promoted ads at the top.";
-  const intro = `${angle.lead(input.city)} ${note ? `${note}. ` : ""}${placeLine}${areaLine}${liveLine} ${angle.how(input.city)}`;
+  const guide = input.article ? ` Read our guide: [${input.article.title.replace(/[[\]()]/g, "")}](${input.article.href}).` : "";
+  const intro = `${angle.lead(input.city)} ${note ? `${note}. ` : ""}${placeLine}${areaLine}${liveLine} ${angle.how(input.city)}${guide}`;
   const h1 = `${input.category} in ${input.city}`;
   return {
     h1,

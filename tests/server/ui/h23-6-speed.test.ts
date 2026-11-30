@@ -81,3 +81,13 @@ describe("H23.6 article FAQ", () => {
     expect(articleFaq("## Plain heading\nText")).toBeNull();
   });
 });
+
+describe("H24.3 city page links to its guide", () => {
+  it("adds a guide link to a top city intro when an article exists", async () => {
+    const { cityGuide, guideSlugs } = await import("@/lib/seo/city-guide");
+    expect(guideSlugs("meetups", "pune")[0]).toBe("how-to-meet-new-people-in-pune");
+    const copy = cityGuide({ categorySlug: "meetups", category: "Meetups", city: "Pune", citySlug: "pune", article: { href: "/blog/how-to-meet-new-people-in-pune/", title: "How to meet new people in Pune" } });
+    expect(copy.intro).toContain("[How to meet new people in Pune](/blog/how-to-meet-new-people-in-pune/)");
+    expect(cityGuide({ categorySlug: "meetups", category: "Meetups", city: "Pune", citySlug: "pune" }).intro).not.toContain("](");
+  });
+});
