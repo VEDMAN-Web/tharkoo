@@ -33,7 +33,9 @@ import { resolveListingCopy } from "@/server/content/listing-copy";
 import { withSeoDefaults } from "@/lib/ui/meta-defaults";
 import { getPaths } from "@/server/urls/service";
 import { fallbackLanding, mergeLanding, visibleHeading, type LandingCopy } from "@/lib/seo/landing";
-import { cityGuide, type CityGuideInput } from "@/lib/seo/city-guide";
+import { cityGuide, guideSlugs, type CityGuideInput } from "@/lib/seo/city-guide";
+import { findGuide } from "@/lib/queries";
+import { blogPath } from "@/lib/urls";
 import { isTopCity } from "@/lib/seo/top-cities";
 import { isCityAlias } from "@/lib/seo/district-alias";
 import { SubcategoryChips } from "../SubcategoryChips";
@@ -99,7 +101,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     count: feed.realTotal,
     indexable: !!isHubOn(hubMin) && (feed.realTotal > 0 || top),
     sampleNote: await sampleNoteText(),
-    guide: top ? { categorySlug: cat.slug || category, category: cat.name || category, city: loc.name || location, citySlug: loc.slug || location, state: prettyPlace(loc.stateSlug) || undefined } : null,
+    guide: top ? { categorySlug: cat.slug || category, category: cat.name || category, city: loc.name || location, citySlug: loc.slug || location, state: prettyPlace(loc.stateSlug) || undefined, article: await guideLink(cat.slug || category, loc.slug || location) } : null,
   });
   const resolved =
     (site as { listingCopySource?: string }).listingCopySource === "content"
@@ -205,7 +207,7 @@ export default async function LocationPage({ params, searchParams }: Props) {
     count: feed.realTotal,
     indexable: !!isHubOn(hubMin) && (feed.realTotal > 0 || top),
     sampleNote: await sampleNoteText(),
-    guide: top ? { categorySlug: cat.slug || category, category: cat.name || category, city: loc.name || location, citySlug: loc.slug || location, state: stateName, districts: districts.map((row) => row.name || "").filter(Boolean).slice(0, 4) } : null,
+    guide: top ? { categorySlug: cat.slug || category, category: cat.name || category, city: loc.name || location, citySlug: loc.slug || location, state: stateName, districts: districts.map((row) => row.name || "").filter(Boolean).slice(0, 4), article: await guideLink(cat.slug || category, loc.slug || location) } : null,
     districts: districts.map((row) => row.name || "").filter(Boolean).slice(0, 3),
     updated: feed.items[0]?.publishedAt ? new Date(feed.items[0].publishedAt).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : undefined,
   });
@@ -359,4 +361,15 @@ export default async function LocationPage({ params, searchParams }: Props) {
       </ListingFrame>
     </div>
   );
+}
+
+/** H24.3: the matching article for a top city page, or none. */
+async function guideLink(categorySlug: string, citySlug: string) {
+  try {
+    const found = await findGuide(guideSlugs(categorySlug, citySlug));
+    if (!found) return null;
+    return { href: blogPath(await getPaths(), found.slug), title: found.title };
+  } catch {
+    return null;
+  }
 }

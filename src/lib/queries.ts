@@ -404,6 +404,13 @@ export async function getBlogPosts() {
   return newestFirst(await BlogPost.find({ status: "published" }).lean());
 }
 
+/** H24.3: the first published article among these slugs (a city page links to its guide). */
+export async function findGuide(slugs: string[]) {
+  await connectDb();
+  const rows = await BlogPost.find({ slug: { $in: slugs }, status: "published" }).select("slug title").lean<Array<{ slug: string; title: string }>>();
+  return slugs.map((slug) => rows.find((row) => row.slug === slug)).find(Boolean) ?? null;
+}
+
 export async function getBlog(slug: string) {
   await connectDb();
   return BlogPost.findOne({ slug, status: "published" }).lean();

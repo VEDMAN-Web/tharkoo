@@ -23,7 +23,7 @@ export const DEFAULT_SEO = {
   home: {
     pageType: "home",
     title: "Classified ads in India | Tharkoo",
-    description: "Tharkoo is a classifieds board for Indian cities: dating, friendship, meetups, jobs, homes, vehicles, pets, and local services. Post your ad in 2 minutes.",
+    description: "Tharkoo is a free classifieds site for Indian cities: meetups and friendship, spa and salon services, and the LGBTQ+ community. Post your ad in 2 minutes.",
     h1: "Classifieds in your city",
     h2: "People, work, homes, and local services",
     intro: "Tharkoo lists classifieds across Indian cities. Choose a category, open a city, and contact the person who posted. Post your ad in 2 minutes.",
