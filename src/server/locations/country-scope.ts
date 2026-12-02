@@ -17,6 +17,8 @@ export interface CountryOption {
   flag: string;
   /** Two-letter ISO code in upper case, or "" when none is set. */
   code: string;
+  /** Listed under "Popular" in the header menu. India always is. With no choice made by the admin, every enabled country is. */
+  popular?: boolean;
 }
 
 export interface ScopedPlace {
@@ -34,10 +36,15 @@ function byOrder(a: LocationRow, b: LocationRow) {
 
 /** The enabled countries in admin order: the list the header menu shows. */
 export function countryOptionsFrom(rows: RowWithCode[]): CountryOption[] {
-  return rows
-    .filter((row) => row.type === "country" && row.enabled !== false)
-    .sort(byOrder)
-    .map((row) => ({ slug: row.slug, name: row.name, flag: flagFromCode(row.countryCode), code: codeOf(row.countryCode) }));
+  const enabled = rows.filter((row) => row.type === "country" && row.enabled !== false).sort(byOrder);
+  const chosen = enabled.some((row) => row.popular === true);
+  return enabled.map((row) => ({
+    slug: row.slug,
+    name: row.name,
+    flag: flagFromCode(row.countryCode),
+    code: codeOf(row.countryCode),
+    popular: !chosen || row.popular === true || row.slug === DEFAULT_COUNTRY_SLUG,
+  }));
 }
 
 /** The country on show: the cookie's country when it is enabled, else India, else the first country. */

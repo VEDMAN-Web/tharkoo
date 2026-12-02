@@ -16,6 +16,7 @@ export interface LocationRow {
   enabled?: boolean;
   order?: number;
   oldSlugs?: string[];
+  popular?: boolean;
 }
 
 export interface PublicLocation {
@@ -35,22 +36,63 @@ export interface PublicLocation {
   sortOrder: number;
 }
 
+/** Only the fields the rows are used for. The long text fields (intro, landing, FAQs) are not read: with tens of thousands of places they cost memory on every refresh. `countryCode` is read by the country pages. */
+const ROW_FIELDS = "type slug name parentId enabled order oldSlugs countryCode popular";
+
 export async function loadLocations(): Promise<LocationRow[]> {
   return cached(
     "locations:rows",
     30_000,
     async () => {
       await connectDb();
-      const rows = await Location.find().lean();
+      const rows = await Location.find().select(ROW_FIELDS).lean();
       return rows as LocationRow[];
     },
     ["locations"],
   );
 }
 
+/**
+ * Lookups built once per loaded list (the list is cached for 30 s, so this runs once per refresh, not once per request).
+ * Without them every call walked all rows: with 30 000+ places one visitor opening the city list cost tens of milliseconds of CPU.
+ */
+interface RowIndex {
+  byId: Map<string, LocationRow>;
+  byType: Map<LocationLevel, LocationRow[]>;
+  childrenOf: Map<string, LocationRow[]>;
+  /** Finished answers of `listLocations` without a search text, by "type|parentId". */
+  listed: Map<string, PublicLocation[]>;
+  /** City ids of a country, by country slug (see `cityIdsOfCountry`). */
+  countryCities: Map<string, Types.ObjectId[]>;
+}
+
+const indexes = new WeakMap<LocationRow[], RowIndex>();
+
+function indexOf(rows: LocationRow[]): RowIndex {
+  const hit = indexes.get(rows);
+  if (hit) return hit;
+  const index: RowIndex = { byId: new Map(), byType: new Map(), childrenOf: new Map(), listed: new Map(), countryCities: new Map() };
+  for (const row of rows) {
+    index.byId.set(String(row._id), row);
+    const sameType = index.byType.get(row.type);
+    if (sameType) sameType.push(row);
+    else index.byType.set(row.type, [row]);
+    if (row.parentId) {
+      const key = String(row.parentId);
+      const siblings = index.childrenOf.get(key);
+      if (siblings) siblings.push(row);
+      else index.childrenOf.set(key, [row]);
+    }
+  }
+  indexes.set(rows, index);
+  return index;
+}
+
 function byId(rows: LocationRow[]) {
   return new Map(rows.map((row) => [String(row._id), row]));
 }
+
+const NONE: LocationRow[] = [];
 
 function ancestors(doc: LocationRow, index: Map<string, LocationRow>) {
   const chain: LocationRow[] = [];
@@ -96,29 +138,38 @@ function enabled(row: LocationRow) {
 export async function listLocations(input: { type?: LocationLevel; parentId?: string; q?: string }) {
   await connectDb();
   const rows = await loadLocations();
-  const index = byId(rows);
+  const lookup = indexOf(rows);
+  const index = lookup.byId;
   const q = input.q ? safeSearch(input.q) : "";
   const pattern = q ? new RegExp(q, "i") : null;
-  return rows
+  const key = `${input.type ?? ""}|${input.parentId ?? ""}`;
+  if (!pattern) {
+    const done = lookup.listed.get(key);
+    if (done) return [...done];
+  }
+  const pool = input.parentId ? (lookup.childrenOf.get(input.parentId) ?? NONE) : input.type ? (lookup.byType.get(input.type) ?? NONE) : rows;
+  const list = pool
     .filter((row) => enabled(row))
     .filter((row) => (input.type ? row.type === input.type : true))
     .filter((row) => (input.parentId ? String(row.parentId ?? "") === input.parentId : true))
     .filter((row) => (pattern ? pattern.test(row.name) || pattern.test(row.slug) : true))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name))
     .map((row) => presentLocation(row, index));
+  if (!pattern) lookup.listed.set(key, list);
+  return pattern ? list : [...list];
 }
 
 export async function childLocations(id: string) {
   await connectDb();
   if (!Types.ObjectId.isValid(id)) return null;
   const rows = await loadLocations();
-  const parent = rows.find((row) => String(row._id) === id);
+  const lookup = indexOf(rows);
+  const parent = lookup.byId.get(id);
   if (!parent) return null;
-  const index = byId(rows);
-  return rows
-    .filter((row) => enabled(row) && String(row.parentId ?? "") === id)
+  return (lookup.childrenOf.get(id) ?? NONE)
+    .filter((row) => enabled(row))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name))
-    .map((row) => presentLocation(row, index));
+    .map((row) => presentLocation(row, lookup.byId));
 }
 
 export interface ResolveResult {
@@ -136,7 +187,8 @@ function sameParent(doc: LocationRow, parentId: Types.ObjectId | null) {
 export async function resolveLocations(slugs: string[]): Promise<ResolveResult | null> {
   await connectDb();
   const rows = await loadLocations();
-  const index = byId(rows);
+  const lookup = indexOf(rows);
+  const index = lookup.byId;
   const chain: PublicLocation[] = [];
   const canonicalSlugs: string[] = [];
   let parentId: Types.ObjectId | null = null;
@@ -145,7 +197,8 @@ export async function resolveLocations(slugs: string[]): Promise<ResolveResult |
     const type = LEVELS[i];
     const slug = slugs[i];
     if (!type || !slug) return null;
-    const doc = rows.find(
+    const pool: LocationRow[] = parentId ? (lookup.childrenOf.get(String(parentId)) ?? NONE) : (lookup.byType.get(type) ?? NONE);
+    const doc: LocationRow | undefined = pool.find(
       (row) =>
         enabled(row) &&
         row.type === type &&
@@ -164,7 +217,7 @@ export async function resolveLocations(slugs: string[]): Promise<ResolveResult |
 export async function locationBySlug(slug: string) {
   await connectDb();
   const rows = await loadLocations();
-  const index = byId(rows);
+  const index = indexOf(rows).byId;
   const doc = rows.find(
     (row) => enabled(row) && (row.slug === slug || (row.oldSlugs ?? []).includes(slug)),
   );
@@ -173,11 +226,10 @@ export async function locationBySlug(slug: string) {
 
 export async function cities(limit?: number) {
   await connectDb();
-  const rows = await loadLocations();
-  const index = byId(rows);
-  const list = rows
-    .filter((row) => enabled(row) && row.type === "city")
-    .map((row) => presentLocation(row, index))
+  const lookup = indexOf(await loadLocations());
+  const list = (lookup.byType.get("city") ?? NONE)
+    .filter((row) => enabled(row))
+    .map((row) => presentLocation(row, lookup.byId))
     .sort((a, b) => Number(b.isTop) - Number(a.isTop) || a.name.localeCompare(b.name));
   return limit ? list.slice(0, limit) : list;
 }
@@ -193,35 +245,100 @@ export async function topCities() {
 
 export async function siblingCities(stateSlug: string) {
   await connectDb();
-  const rows = await loadLocations();
-  const index = byId(rows);
-  const state = rows.find((row) => enabled(row) && row.type === "state" && row.slug === stateSlug);
+  const lookup = indexOf(await loadLocations());
+  const state = (lookup.byType.get("state") ?? NONE).find((row) => enabled(row) && row.slug === stateSlug);
   if (!state?._id) return [];
-  return rows
-    .filter((row) => enabled(row) && row.type === "city" && String(row.parentId ?? "") === String(state._id))
-    .map((row) => presentLocation(row, index))
+  return (lookup.childrenOf.get(String(state._id)) ?? NONE)
+    .filter((row) => enabled(row) && row.type === "city")
+    .map((row) => presentLocation(row, lookup.byId))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function districts(citySlug: string) {
   await connectDb();
-  const rows = await loadLocations();
-  const index = byId(rows);
-  const city = rows.find((row) => enabled(row) && row.type === "city" && row.slug === citySlug);
+  const lookup = indexOf(await loadLocations());
+  const city = (lookup.byType.get("city") ?? NONE).find((row) => enabled(row) && row.slug === citySlug);
   if (!city?._id) return [];
-  return rows
-    .filter((row) => enabled(row) && row.type === "district" && String(row.parentId ?? "") === String(city._id))
-    .map((row) => presentLocation(row, index))
+  return (lookup.childrenOf.get(String(city._id)) ?? NONE)
+    .filter((row) => enabled(row) && row.type === "district")
+    .map((row) => presentLocation(row, lookup.byId))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The ids of every city in one enabled country (its states' cities, and cities set straight under the country).
+ * An ad belongs to a country through its city, so the ads of a country are the ads whose city is in this list.
+ * Empty when the country is unknown or not enabled. Built once per loaded list and kept with it.
+ */
+export async function cityIdsOfCountry(countrySlug: string): Promise<Types.ObjectId[]> {
+  await connectDb();
+  const rows = await loadLocations();
+  const lookup = indexOf(rows);
+  const saved = lookup.countryCities.get(countrySlug);
+  if (saved) return saved;
+  const country = (lookup.byType.get("country") ?? NONE).find((row) => enabled(row) && row.slug === countrySlug);
+  const ids: Types.ObjectId[] = [];
+  if (country?._id) {
+    for (const child of lookup.childrenOf.get(String(country._id)) ?? NONE) {
+      if (child.type === "city" && child._id) ids.push(child._id);
+      if (child.type !== "state") continue;
+      for (const city of lookup.childrenOf.get(String(child._id)) ?? NONE) {
+        if (city.type === "city" && city._id) ids.push(city._id);
+      }
+    }
+  }
+  lookup.countryCities.set(countrySlug, ids);
+  return ids;
+}
+
+/** The enabled cities of one country, in the order `cities()` uses (top cities first, then by name). Empty for an unknown or disabled country. */
+export async function citiesOfCountry(countrySlug: string): Promise<PublicLocation[]> {
+  await connectDb();
+  const lookup = indexOf(await loadLocations());
+  const ids = await cityIdsOfCountry(countrySlug);
+  return ids
+    .map((id) => lookup.byId.get(String(id)))
+    .filter((row): row is LocationRow => Boolean(row) && enabled(row as LocationRow))
+    .map((row) => presentLocation(row, lookup.byId))
+    .sort((a, b) => Number(b.isTop) - Number(a.isTop) || a.name.localeCompare(b.name));
+}
+
+/** The enabled states of one country, by name. Empty for an unknown or disabled country. */
+export async function statesOfCountry(countrySlug: string): Promise<PublicLocation[]> {
+  await connectDb();
+  const lookup = indexOf(await loadLocations());
+  const country = (lookup.byType.get("country") ?? NONE).find((row) => enabled(row) && row.slug === countrySlug);
+  if (!country?._id) return [];
+  return (lookup.childrenOf.get(String(country._id)) ?? NONE)
+    .filter((row) => enabled(row) && row.type === "state")
+    .map((row) => presentLocation(row, lookup.byId))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The slug of the country each place sits in (walks up through its states), by place id. "" when a place has no country. */
+export async function countrySlugOfPlaces(ids: readonly unknown[]): Promise<Map<string, string>> {
+  await connectDb();
+  const lookup = indexOf(await loadLocations());
+  const out = new Map<string, string>();
+  for (const id of ids) {
+    const key = String(id);
+    let current = lookup.byId.get(key);
+    const seen = new Set<string>();
+    while (current && current.type !== "country" && current.parentId && !seen.has(String(current._id))) {
+      seen.add(String(current._id));
+      current = lookup.byId.get(String(current.parentId));
+    }
+    out.set(key, current?.type === "country" ? current.slug : "");
+  }
+  return out;
 }
 
 export async function states() {
   await connectDb();
-  const rows = await loadLocations();
-  const index = byId(rows);
-  return rows
-    .filter((row) => enabled(row) && row.type === "state")
-    .map((row) => presentLocation(row, index))
+  const lookup = indexOf(await loadLocations());
+  return (lookup.byType.get("state") ?? NONE)
+    .filter((row) => enabled(row))
+    .map((row) => presentLocation(row, lookup.byId))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

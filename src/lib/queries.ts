@@ -13,8 +13,9 @@ import {
   SeoTemplate,
   Site,
 } from "@/server/models";
+import { DEFAULT_COUNTRY_SLUG } from "@/server/locations/country-scope";
 import { loadCategories, categoryBySlug, countMatching, publicCategories, queryListings, type ListingQuery } from "@/server/search";
-import { cities, districts, loadLocations, locationBySlug, siblingCities, states, topCities } from "@/server/locations";
+import { cities, citiesOfCountry, districts, loadLocations, locationBySlug, siblingCities, states, statesOfCountry, topCities } from "@/server/locations";
 import type { ListingDoc } from "@/lib/models";
 import { readContent } from "@/lib/ui/site-content";
 import { LISTING_PAGE_SIZE } from "@/lib/listing-page-size";
@@ -67,6 +68,31 @@ export async function getCities(limit?: number) {
   return cached(`cities:${limit || "all"}`, 60_000, async () => cities(limit), ["locations"], true);
 }
 
+/**
+ * The cities a visitor's pages list: those of the chosen country (India when none is chosen), plus the places the page
+ * itself is on (`keep`, place slugs), so the page never loses where it is. Not the whole world: with tens of thousands of
+ * places a full list made every page megabytes big.
+ */
+export async function getCitiesFor(country: string | null, keep: readonly (string | null | undefined)[] = []) {
+  const slug = country ?? DEFAULT_COUNTRY_SLUG;
+  const list = await cached(`cities:of:${slug}`, 60_000, async () => citiesOfCountry(slug), ["locations"]);
+  return withKept(list, "city", keep);
+}
+
+/** The states of the chosen country (India when none is chosen), plus the places the page is on. See getCitiesFor. */
+export async function getStatesFor(country: string | null, keep: readonly (string | null | undefined)[] = []) {
+  const slug = country ?? DEFAULT_COUNTRY_SLUG;
+  const list = await cached(`states:of:${slug}`, 60_000, async () => statesOfCountry(slug), ["locations"]);
+  return withKept(list, "state", keep);
+}
+
+async function withKept<T extends { slug: string; kind: string }>(list: T[], kind: "city" | "state", keep: readonly (string | null | undefined)[]): Promise<T[]> {
+  const missing = keep.filter((slug): slug is string => Boolean(slug) && !list.some((row) => row.slug === slug));
+  if (missing.length === 0) return list;
+  const found = (await Promise.all(missing.map((slug) => locationBySlug(slug)))).filter((row) => row?.kind === kind) as unknown as T[];
+  return found.length ? [...list, ...found] : list;
+}
+
 export async function getCityBySlug(slug: string) {
   const loc = await getLocationBySlug(slug);
   if (loc?.kind === "city") return loc;
@@ -115,6 +141,7 @@ function pageQuery(filter: Record<string, unknown>): ListingQuery {
     citySlug: typeof filter.citySlug === "string" ? filter.citySlug : undefined,
     stateSlug: typeof filter.stateSlug === "string" ? filter.stateSlug : undefined,
     districtSlug: typeof filter.districtSlug === "string" ? filter.districtSlug : undefined,
+    countrySlug: typeof filter.countrySlug === "string" ? filter.countrySlug : undefined,
     verified: filter.verified === true ? true : undefined,
     photos: photosOn,
     tag: typeof filter.tag === "string" ? filter.tag : undefined,
@@ -177,8 +204,8 @@ export async function getHomeAds(limit = HOME_ADS_LIMIT) {
         .select("slug")
         .lean<{ slug?: string }[]>();
       const chosenSlugs = order.map((row) => row.slug || "").filter(Boolean);
-      const chosen = chosenSlugs.length ? (await queryListings({ homeChosen: true, page: 1, pageSize: limit, sort: "fresh" })).legacy : [];
-      const fill = (await queryListings({ page: 1, pageSize: limit, sort: "fresh" })).legacy;
+      const chosen = chosenSlugs.length ? (await queryListings({ countrySlug: DEFAULT_COUNTRY_SLUG, homeChosen: true, page: 1, pageSize: limit, sort: "fresh" })).legacy : [];
+      const fill = (await queryListings({ countrySlug: DEFAULT_COUNTRY_SLUG, page: 1, pageSize: limit, sort: "fresh" })).legacy;
       return composeHomeAds(chosenSlugs, chosen, fill, limit);
     },
     ["feed", "listings"],

@@ -1,3 +1,4 @@
+import { chosenCountrySlug } from "@/server/locations/chosen-country";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ListingPageView } from "@/components/ListingPage";
@@ -9,7 +10,7 @@ import { narrowFromParams } from "@/components/new/listing-narrow";
 import { loadCardWidth } from "@/server/listings/card-width";
 import type { ListingParams } from "@/server/search/filter-seo";
 import { FallbackAds } from "@/components/FallbackAds";
-import { getCategories, getCategory, getCities, getFeed, getHomepageContent, getSite, getStates, pageOutOfRange } from "@/lib/queries";
+import { getCategories, getCategory, getCitiesFor, getFeed, getHomepageContent, getSite, getStatesFor, pageOutOfRange } from "@/lib/queries";
 import { canonical } from "@/lib/seo";
 import { pagedText, withPagination } from "@/lib/seo/pagination";
 import { makeT } from "@/lib/ui/text";
@@ -67,6 +68,7 @@ export default async function TagPage({ params, searchParams }: Props) {
   if (!cat || !meta) notFound();
   const { picks, toggles, filter: narrow } = narrowFromParams(sp, cat.fields);
   const path = tagPath(paths, cat.slug || category, tag);
+  const country = await chosenCountrySlug();
   const [site, feed, tags, heading, shell, hero, texts, categories, states, cities, cardWidth] = await Promise.all([
     getSite(),
     getFeed({ categorySlug: category, tag, ...narrow }, page),
@@ -76,8 +78,8 @@ export default async function TagPage({ params, searchParams }: Props) {
     getHomepageContent().then(heroBandFrom),
     textOverrides(),
     getCategories(),
-    getStates(),
-    getCities(),
+    getStatesFor(country),
+    getCitiesFor(country),
     loadCardWidth(),
   ]);
   if (pageOutOfRange(rawPage, feed.pages)) notFound();

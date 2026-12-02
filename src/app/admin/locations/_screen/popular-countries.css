@@ -1,0 +1,29 @@
+.adm-pop { margin-top: 16px; display: grid; gap: 14px; padding: 18px 20px; }
+.adm-pop-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.adm-pop-head h2 { margin: 0; font-size: 16px; }
+.adm-pop-head p { margin: 4px 0 0; color: var(--adm-kmuted); max-width: 70ch; font-size: 13px; line-height: 1.5; }
+.adm-pop-count { border: 1px solid var(--adm-line); border-radius: 999px; padding: 4px 12px; font-size: 13px; white-space: nowrap; background: var(--adm-surface); }
+.adm-pop-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.adm-pop-search { position: relative; flex: 1 1 240px; max-width: 360px; }
+.adm-pop-search svg { position: absolute; left: 10px; top: 12px; color: var(--adm-kmuted); }
+.adm-pop-search input { width: 100%; padding-left: 32px; }
+.adm-pop-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; max-height: 340px; overflow-y: auto; padding-right: 4px; }
+.adm-pop-item { display: flex; gap: 8px; align-items: center; min-height: 38px; padding: 6px 10px; border: 1px solid var(--adm-line2); border-radius: 8px; cursor: pointer; background: var(--adm-surface); font-size: 14px; }
+.adm-pop-item:hover { border-color: var(--adm-line); }
+.adm-pop-item.is-on { border-color: var(--adm-pri); background: #fdf1f6; }
+.adm-pop-item.is-locked { cursor: default; }
+.adm-pop-item input { width: 16px; height: 16px; accent-color: var(--adm-pri); flex: none; }
+.adm-pop-item img { flex: none; border-radius: 2px; }
+.adm-pop-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-pop-note { color: var(--adm-kmuted); font-size: 12px; margin-left: auto; flex: none; }
+.adm-pop-empty { color: var(--adm-kmuted); padding: 8px 2px; }
+.adm-pop-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--adm-line2); padding-top: 14px; }
+.adm-pop-unsaved { margin: 0; padding: 8px 12px; border-radius: 8px; background: #fff7e6; border: 1px solid #f3d9a4; color: #7a4b00; font-size: 13px; }
+.adm-pop-msg { font-size: 13px; }
+.adm-pop-msg.is-bad { color: var(--adm-bad); }
+.adm-pop-msg.is-good { color: #1a7f4b; }
+@media (max-width: 600px) {
+  .adm-pop { padding: 14px; }
+  .adm-pop-search { max-width: none; }
+  .adm-pop-foot .adm-k-btn { flex: 1 1 100%; }
+}

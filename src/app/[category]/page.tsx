@@ -4,8 +4,12 @@ import { isTopCity } from "@/lib/seo/top-cities";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { MapPin } from "lucide-react";
-import { getCategories, getCategory, getCities, getFeed, getHomepageContent, getSeoFor, getSite, getStarListings, getStates, listingCountsByCategoryCity, pageOutOfRange } from "@/lib/queries";
+import { getCategories, getCategory, getCitiesFor, getFeed, getHomepageContent, getSeoFor, getSite, getStarListings, getStatesFor, listingCountsByCategoryCity, pageOutOfRange } from "@/lib/queries";
 import { getPaths } from "@/server/urls/service";
+import { isoCountryBySlug } from "@/lib/countries";
+import { chosenCountrySlug } from "@/server/locations/chosen-country";
+import { DEFAULT_COUNTRY_SLUG } from "@/server/locations/country-scope";
+import { countryPlaces, placesOfCountrySlug } from "@/server/locations/site-country";
 import { popularSearches } from "@/lib/seo/local-links";
 import { adHref, categoryPath, placePath, postAdPath, searchPath } from "@/lib/urls";
 import { ListingLinkNav } from "@/components/new/ListingLinkNav";
@@ -78,11 +82,16 @@ export default async function CategoryHub({ params, searchParams }: Props) {
   if (cat.slug && cat.slug !== category) permanentRedirect(categoryPath(cat.slug));
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
+  // A visitor who chose a country other than India sees that country's ads and cities only (India, or no choice, shows everything as before).
+  const country = await chosenCountrySlug();
+  const countryInfo = country ? (await countryPlaces()).find((option) => option.slug === country) : undefined;
+  const countryName = country ? (countryInfo?.name ?? isoCountryBySlug(country)?.name ?? country) : "";
   // H7.4b: the filter panel's field picks and quick toggles narrow the feed the same way they do on a city page.
   const picks = attributePicks(sp, cat.fields);
   const toggles: ListingToggles = { verified: sp.verified === "1", photos: sp.photos === "1", video: sp.video === "1", online: sp.online === "1" };
   const narrow = {
     categorySlug: category,
+    countrySlug: country ?? DEFAULT_COUNTRY_SLUG,
     ...(hasFieldPicks(picks) ? { attributes: picks } : {}),
     ...(toggles.verified ? { verified: true } : {}),
     ...(toggles.photos ? { photos: { $exists: true, $ne: [] } } : {}),
@@ -92,13 +101,13 @@ export default async function CategoryHub({ params, searchParams }: Props) {
   const [seo, site, cities, states, counts, feed, stars, paths, heading, cardWidth, allCategories, hero] = await Promise.all([
     getSeoFor("category", category),
     getSite(),
-    getCities(),
-    getStates(),
+    getCitiesFor(country),
+    getStatesFor(country),
     listingCountsByCategoryCity().catch(() => []),
     getFeed(narrow, page),
     getStarListings(narrow).catch(() => []),
     getPaths(),
-    urlHeading(categoryPath(cat.slug || category), `${cat.name} in India`),
+    urlHeading(categoryPath(cat.slug || category), `${cat.name} in ${countryName || "India"}`),
     loadCardWidth(),
     getCategories().catch(() => []),
     getHomepageContent().then(heroBandFrom),
@@ -119,12 +128,23 @@ export default async function CategoryHub({ params, searchParams }: Props) {
     (site as { listingCopySource?: string }).listingCopySource === "content"
       ? await resolveListingCopy({ kind: "category", path: categoryPath(cat.slug || category), categorySlug: cat.slug || category, category: cat.name || category, count: feed.realTotal, mode: "content" })
       : null;
-  const hub = resolved ? { intro: resolved.intro, faqs: resolved.faqs } : await hubCopy(categoryPath(cat.slug || category), { intro: copy.intro || fillTemplate(seo?.intro || "", vars), faqs: copy.faqs });
+  // A chosen country sees its own name where the written copy says India, and links only to its own cities.
+  const localise = (text: string) => (country ? text.replace(/\bIndia\b/g, countryName) : text);
+  const rawHub = resolved ? { intro: resolved.intro, faqs: resolved.faqs } : await hubCopy(categoryPath(cat.slug || category), { intro: copy.intro || fillTemplate(seo?.intro || "", vars), faqs: copy.faqs });
+  const hub = country ? { intro: localise(rawHub.intro), faqs: rawHub.faqs.map((item) => ({ ...item, q: localise(item.q), a: localise(item.a) })) } : rawHub;
+  const countryCities = country ? ((await placesOfCountrySlug(country))?.cities ?? []) : [];
+  const countryCitySlugs = new Set(countryCities.map((place) => place.slug));
+  const scopedCounts = country ? counts.filter((row) => countryCitySlugs.has(row._id.citySlug)) : counts;
   // H17.4: Popular searches are real category + city pages that have ads, in other categories (this category's own cities are the Nearby list).
-  const popularLinks = popularSearches(counts, new Map(allCategories.map((row) => [row.slug || "", row.name || ""])), new Map(cities.map((row) => [row.slug || "", row.name || ""])), { excludeCategory: cat.slug || category, max: 6 });
-  const allowed = new Set(counts.filter((row) => row._id.categorySlug === category && row.n > 0).map((row) => row._id.citySlug));
+  const popularLinks = popularSearches(scopedCounts, new Map(allCategories.map((row) => [row.slug || "", row.name || ""])), new Map(cities.map((row) => [row.slug || "", row.name || ""])), { excludeCategory: cat.slug || category, max: 6 });
+  const allowed = new Set(scopedCounts.filter((row) => row._id.categorySlug === category && row.n > 0).map((row) => row._id.citySlug));
   // H23.1: the top 100 cities are always linked, so Google finds their pages.
-  const listed = allowed.size ? cities.filter((city) => allowed.has(city.slug || "") || isTopCity(city.slug)) : cities;
+  // A chosen country lists only its own cities that have ads in this category; an empty list hides the section.
+  const listed = country
+    ? cities.filter((city) => countryCitySlugs.has(city.slug || "") && allowed.has(city.slug || ""))
+    : allowed.size
+      ? cities.filter((city) => allowed.has(city.slug || "") || isTopCity(city.slug))
+      : cities;
   const ads = [
     ...(page === 1 ? stars : []),
     ...orderFeed(feed.items.filter((ad) => !stars.some((star) => star.slug && star.slug === ad.slug)), hourSeed()),
@@ -137,7 +157,8 @@ export default async function CategoryHub({ params, searchParams }: Props) {
     return cls ? <div key={id} className={cls}>{content}</div> : <span key={id} style={{ display: "contents" }}>{content}</span>;
   };
   // H7.32 (FIX B): few own ads keep their place, and fallback ads go below them. Nothing is empty.
-  const own = showFallback(feed);
+  // A chosen country never gets other countries' ads as filler: with no ads it shows one friendly line and a Post button.
+  const own = !country && showFallback(feed);
   const fallback = own
     ? await loadFallbackSections({
         scope: { categorySlug: cat.slug || category, categoryName: cat.name || undefined },
@@ -149,7 +170,15 @@ export default async function CategoryHub({ params, searchParams }: Props) {
     feed.total === 0
       ? { text: t("listing.empty.leadIndia", { category: cat.name || "" }), button: t("listing.empty.buttonIndia"), href: postAdPath(paths) }
       : undefined;
-  const fallbackNode = own ? <FallbackAds sections={fallback} layout="row" lead={emptyLead} /> : null;
+  const countryEmpty =
+    country && ads.length === 0
+      ? {
+          text: t("listing.empty.leadCountry", { category: cat.name || "", country: countryName }),
+          button: t("listing.empty.buttonCountry", { country: countryName }),
+          href: postAdPath(paths),
+        }
+      : undefined;
+  const fallbackNode = own ? <FallbackAds sections={fallback} layout="row" lead={emptyLead} /> : countryEmpty ? <FallbackAds sections={[]} lead={countryEmpty} /> : null;
   const feedAndText = (
     <>
       {shell ? (
@@ -169,20 +198,22 @@ export default async function CategoryHub({ params, searchParams }: Props) {
       )}
       <ListingPager base={pageBase(categoryPath(cat.slug || category), sp)} page={page} pages={feed.pages} total={feed.total} size={feed.pageSize} labels={pagerLabels(t)} />
       {fallbackNode}
-      <section className="tk-browse-city" data-tk="browse-by-city">
-        <h2>{t("listing.hub.browseByCity")}</h2>
-        <div className="tk-pills tk-pills-left">
-          {states.flatMap((state) =>
-            listed
-              .filter((city) => city.stateSlug === state.slug)
-              .map((city) => (
-                <Link key={city.slug} href={placePath(cat.slug || category, city.slug || "")} className="tk-pill" prefetch={false}>
-                  {city.name}
-                </Link>
-              )),
-          )}
-        </div>
-      </section>
+      {country && listed.length === 0 ? null : (
+        <section className="tk-browse-city" data-tk="browse-by-city">
+          <h2>{t("listing.hub.browseByCity")}</h2>
+          <div className="tk-pills tk-pills-left">
+            {states.flatMap((state) =>
+              listed
+                .filter((city) => city.stateSlug === state.slug)
+                .map((city) => (
+                  <Link key={city.slug} href={placePath(cat.slug || category, city.slug || "")} className="tk-pill" prefetch={false}>
+                    {city.name}
+                  </Link>
+                )),
+            )}
+          </div>
+        </section>
+      )}
       <div className="tkn-ls-seo">
         <p className="tk-seo-foot">{hub.intro}</p>
         {hub.faqs.map((item) => (
@@ -231,7 +262,7 @@ export default async function CategoryHub({ params, searchParams }: Props) {
           { name: cat.name || category, path: categoryPath(cat.slug || category) },
         ],
         h1: h1Text,
-        intro: listingHeading(introTemplate, "", { ...layout.vars, h1: h1Text }) || t("listing.band.introIndia", { category: introCategory(cat.name) }),
+        intro: localise(listingHeading(introTemplate, "", { ...layout.vars, h1: h1Text }) || t("listing.band.introIndia", { category: introCategory(cat.name) })),
         photo: bandChoice(shell, hero, { category: cat.slug || category }),
         categorySlug: cat.slug || category,
         searchAction: searchPath(paths),

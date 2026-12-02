@@ -96,6 +96,8 @@ export function SelectMenu() {
   const menuRef = useRef<Menu | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const typed = useRef({ text: "", at: 0 });
+  /** Where the field and the window were when the menu opened, so a scroll or resize that moves nothing leaves it open. */
+  const anchor = useRef<{ top: number; left: number; width: number } | null>(null);
 
   useEffect(() => {
     menuRef.current = menu;
@@ -108,6 +110,8 @@ export function SelectMenu() {
     if (items.length === 0) return;
     const selected = items.findIndex((item) => item.value === select.value && !item.disabled);
     const active = selected >= 0 ? selected : nextEnabled(items, -1, 1);
+    const rect = select.getBoundingClientRect();
+    anchor.current = { top: rect.top, left: rect.left, width: window.innerWidth };
     setMenu({ select, items, active, title: titleOf(select), ...place(select, items) });
   }, []);
 
@@ -196,8 +200,21 @@ export function SelectMenu() {
       }
     };
 
+    // A scroll closes the menu only when the field itself moved. A card picture slider that slides on its own, a carousel or
+    // the browser nudging the page (scroll anchoring) fires scroll events too, and those must not shut a menu the visitor is using.
     const onScroll = (event: Event) => {
-      if (menuRef.current && !(event.target instanceof Node && list.current?.contains(event.target))) close();
+      const current = menuRef.current;
+      if (!current) return;
+      if (event.target instanceof Node && list.current?.contains(event.target)) return;
+      const { select } = current;
+      if (!select.isConnected) return close();
+      const rect = select.getBoundingClientRect();
+      const from = anchor.current;
+      if (!from || Math.abs(rect.top - from.top) > 1 || Math.abs(rect.left - from.left) > 1) close();
+    };
+    // Only a real change of width closes the menu. A phone fires resize when its address bar slides away, and that is not a reason to close.
+    const onResize = () => {
+      if (menuRef.current && anchor.current?.width !== window.innerWidth) close();
     };
 
     document.addEventListener("mousedown", onMouseDown, true);
@@ -207,7 +224,7 @@ export function SelectMenu() {
     document.addEventListener("keydown", onKeyDown, true);
     document.addEventListener("focusout", onFocusOut, true);
     window.addEventListener("scroll", onScroll, true);
-    window.addEventListener("resize", close);
+    window.addEventListener("resize", onResize);
     return () => {
       document.removeEventListener("mousedown", onMouseDown, true);
       document.removeEventListener("touchstart", onTouchStart, true);
@@ -216,7 +233,7 @@ export function SelectMenu() {
       document.removeEventListener("keydown", onKeyDown, true);
       document.removeEventListener("focusout", onFocusOut, true);
       window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("resize", close);
+      window.removeEventListener("resize", onResize);
     };
   }, [open, close]);
 

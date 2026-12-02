@@ -19,7 +19,8 @@ import {
   type ListingDoc,
   type MediaStatus,
 } from "@/server/models";
-import { loadLocations, type LocationRow } from "@/server/locations/service";
+import { DEFAULT_COUNTRY_SLUG } from "@/server/locations/country-scope";
+import { cityIdsOfCountry, countrySlugOfPlaces, loadLocations, type LocationRow } from "@/server/locations/service";
 import {
   applyPins,
   isPinActive,
@@ -67,6 +68,8 @@ export interface ListingQuery {
   districtSlug?: string;
   areaSlug?: string;
   placeSlug?: string;
+  /** Only ads whose city is in this country. Left out for the default country, which shows everything as before. */
+  countrySlug?: string;
   verified?: boolean;
   badge?: string;
   photos?: boolean;
@@ -350,6 +353,24 @@ function detailRows(attributes?: Record<string, unknown>) {
     .map(([key, value]) => ({ label: key.replace(/[-_]/g, " "), value: String(value) }));
 }
 
+/** The cities that have a live ad and sit in a country other than this one. Usually none. Kept for a minute (and cleared with the ads). */
+async function adCitiesOutsideCountry(countrySlug: string): Promise<Types.ObjectId[]> {
+  return cached(
+    `ad-cities-outside:${countrySlug}`,
+    60_000,
+    async () => {
+      await connectDb();
+      const withAds = (await Listing.distinct("cityId", { status: "active" })).filter((id): id is Types.ObjectId => Boolean(id));
+      const countries = await countrySlugOfPlaces(withAds);
+      return withAds.filter((id) => {
+        const owner = countries.get(String(id));
+        return Boolean(owner) && owner !== countrySlug;
+      });
+    },
+    ["listings", "locations"],
+  );
+}
+
 export async function buildFilter(input: ListingQuery): Promise<QueryFilter<ListingDoc> | null> {
   await connectDb();
   const [categories, locations] = await Promise.all([loadCategories(), loadLocations()]);
@@ -369,6 +390,14 @@ export async function buildFilter(input: ListingQuery): Promise<QueryFilter<List
     const city = loc(input.citySlug, "city");
     if (!city?._id) return null;
     filter.cityId = city._id;
+  } else if (input.countrySlug === DEFAULT_COUNTRY_SLUG) {
+    // The default country keeps every ad except those placed in another country's city. While no such ad exists there is no extra condition.
+    const outside = await adCitiesOutsideCountry(input.countrySlug);
+    if (outside.length) filter.cityId = { $nin: outside };
+  } else if (input.countrySlug) {
+    const cityIds = await cityIdsOfCountry(input.countrySlug);
+    if (cityIds.length === 0) return null;
+    filter.cityId = { $in: cityIds };
   }
   if (input.stateSlug) {
     const state = loc(input.stateSlug, "state");

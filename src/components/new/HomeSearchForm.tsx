@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useSiteCountry } from "@/components/SiteCountry";
+import { api } from "@/lib/ui/api";
 import type { UrlPaths } from "@/lib/urls";
 import type { CountryPlaces } from "@/server/locations/site-country";
 import { heroSearchHref } from "./hero-search-href";
 
 type Option = { slug: string; name: string };
+type Places = { states: { slug: string; name: string }[]; cities: { slug: string; name: string; stateSlug: string }[] };
 
 /**
  * H7.4c: the hero search under the banner. Three selects and the Search button, nothing else: All states (of the chosen
@@ -29,8 +31,22 @@ export function HomeSearchForm({
   const [state, setState] = useState("");
   const [city, setCity] = useState("");
   const [category, setCategory] = useState("");
-  const states = country?.states ?? [];
-  const cities = (country?.cities ?? []).filter((item) => !state || item.stateSlug === state);
+  // The page holds only the default country's places; for any other country they are asked for when it is chosen.
+  const [fetched, setFetched] = useState<{ slug: string; places: Places } | null>(null);
+  const missing = country && !country.placesIncluded ? country.slug : "";
+  useEffect(() => {
+    if (!missing) return;
+    let current = true;
+    api<Places>(`/api/country-places?country=${encodeURIComponent(missing)}`).then((res) => {
+      if (current) setFetched({ slug: missing, places: res.ok ? res.data : { states: [], cities: [] } });
+    });
+    return () => {
+      current = false;
+    };
+  }, [missing]);
+  const places: Places = missing ? (fetched?.slug === missing ? fetched.places : { states: [], cities: [] }) : { states: country?.states ?? [], cities: country?.cities ?? [] };
+  const states = places.states;
+  const cities = places.cities.filter((item) => !state || item.stateSlug === state);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -1,8 +1,9 @@
+import { chosenCountrySlug } from "@/server/locations/chosen-country";
 import "./city-page.css";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { countListings, getCategories, getCities, getCityBySlug, getCityLatest, getDistricts, getHomepageContent, getStates, listingCountsByCategoryCity, pageOutOfRange } from "@/lib/queries";
+import { countListings, getCategories, getCitiesFor, getCityBySlug, getCityLatest, getDistricts, getHomepageContent, getStatesFor, listingCountsByCategoryCity, pageOutOfRange } from "@/lib/queries";
 import { isCityAlias } from "@/lib/seo/district-alias";
 import { citiesPath, joinPath, placePath, postAdPath, searchPath } from "@/lib/urls";
 import { withUrlSeo } from "@/lib/seo/override";
@@ -82,6 +83,7 @@ export default async function CityAreasPage({ params, searchParams }: Props) {
   const data = await cityAreas(city);
   if (!data) notFound();
   const page = Math.max(1, Number(sp.page) || 1);
+  const country = await chosenCountrySlug();
   const [latest, paths, shell, texts, perArea, hero, states, cities] = await Promise.all([
     getCityLatest(city, page),
     getPaths(),
@@ -89,8 +91,8 @@ export default async function CityAreasPage({ params, searchParams }: Props) {
     textOverrides(),
     Promise.all(data.areas.map((area) => countListings({ citySlug: city, districtSlug: area.slug ?? "" }).catch(() => null))),
     getHomepageContent().then(heroBandFrom),
-    getStates(),
-    getCities(),
+    getStatesFor(country, [data.stateSlug, city]),
+    getCitiesFor(country, [city]),
   ]);
   if (pageOutOfRange(sp.page, latest.pages)) notFound();
   const homeContent = await getHomepageContent();
