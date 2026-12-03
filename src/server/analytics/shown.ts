@@ -1,4 +1,4 @@
-import { autoCountsFor, type AutoListing, type AutoSegment } from "@/server/analytics/auto-counts";
+import { autoCountsFor, clicksBelowViews, type AutoListing, type AutoSegment } from "@/server/analytics/auto-counts";
 import type { AdCounterDoc } from "@/server/models/ad-event";
 
 export interface ShownCounts {
@@ -34,13 +34,13 @@ export function autoNow(counter: Partial<AdCounterDoc> | null | undefined, conte
   return autoCountsFor(context.listingId, counter ?? {}, context.listing, context.segments, context.now);
 }
 
-/** The numbers visitors see: set number + real since + auto since. Never below 0. */
+/** The numbers visitors see: set number + real since + auto since. Never below 0, and clicks always fewer than views. */
 export function shownWithAuto(counter: Partial<AdCounterDoc> | null | undefined, context: AutoContext): ShownCounts {
   const base = shownFrom(counter);
-  if (context.segments.length === 0) return base;
+  if (context.segments.length === 0) return clicksBelowViews(base);
   const auto = autoNow(counter, context);
-  return {
+  return clicksBelowViews({
     views: Math.max(0, base.views + auto.views - (counter?.viewsAutoAtSet ?? 0)),
     clicks: Math.max(0, base.clicks + auto.clicks - (counter?.clicksAutoAtSet ?? 0)),
-  };
+  });
 }

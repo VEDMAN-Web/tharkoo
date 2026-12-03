@@ -65,7 +65,8 @@ export async function getLocationBySlug(slug: string) {
 }
 
 export async function getCities(limit?: number) {
-  return cached(`cities:${limit || "all"}`, 60_000, async () => cities(limit), ["locations"], true);
+  // Kept in memory only: with many countries the full list is over 3 MB, too big for Next's own data cache (it refused it and logged an error each time).
+  return cached(`cities:${limit || "all"}`, 60_000, async () => cities(limit), ["locations"]);
 }
 
 /**

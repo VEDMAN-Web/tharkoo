@@ -189,6 +189,13 @@ export function CreateAdForm({ options, canPublish }: { options: AdFormOptions; 
     setDone({ id: result.id, status: result.status });
   }
 
+  function addLoaded(list: AdFormPlace[]) {
+    setPlaces((current) => {
+      const have = new Set(current.map((place) => place.id));
+      return [...current, ...list.filter((place) => !have.has(place.id))];
+    });
+  }
+
   function addPlace(place: AdFormPlace) {
     setPlaces((current) => [...current, place]);
   }
@@ -226,6 +233,7 @@ export function CreateAdForm({ options, canPublish }: { options: AdFormOptions; 
           value={form.place}
           onChange={(place) => change({ place })}
           onPlaceAdded={addPlace}
+          onPlacesLoaded={addLoaded}
         />
       </section>
       <Details form={form} options={options} onChange={change} />

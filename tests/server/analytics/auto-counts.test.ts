@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { shownWithAuto } from "@/server/analytics/shown";
 import {
   afterAmountChange,
   afterChange,
   autoAmount,
   autoCountsFor,
   autoStepsFor,
+  clicksBelowViews,
+  validCountPair,
   clampInterval,
   clockAt,
   nextSegments,
@@ -146,7 +149,10 @@ describe("auto counts: a fixed amount per step for one ad", () => {
   it("one side can be fixed while the other stays random", () => {
     const now = autoCountsFor("ad-1", { autoViewsPerStep: 5 }, live, segments, at(500));
     expect(now.views).toBe(50);
-    expect(now.clicks).toBe(autoCountsFor("ad-1", {}, live, segments, at(500)).clicks);
+    // The random clicks are a part of each step's views, so they stay fewer than the 50 views.
+    expect(now.clicks).toBeGreaterThanOrEqual(0);
+    expect(now.clicks).toBeLessThan(50);
+    expect(autoCountsFor("ad-1", { autoViewsPerStep: 5 }, live, segments, at(500))).toEqual(now);
   });
 
   it("changing the amount keeps the numbers shown and counts the new amount from then on", () => {
@@ -174,5 +180,63 @@ describe("auto counts: a fixed amount per step for one ad", () => {
 
   it("an amount of 0 adds nothing", () => {
     expect(autoCountsFor("ad-1", { autoViewsPerStep: 0, autoClicksPerStep: 0 }, live, segments, at(500))).toEqual({ views: 0, clicks: 0 });
+  });
+});
+
+describe("auto counts: views stay above clicks", () => {
+  const segments: AutoSegment[] = nextSegments([], T0, { on: true, intervalMin: 50 });
+  const at = (m: number) => T0 + m * MIN;
+
+  it("the automatic clicks are always fewer than the automatic views, for any ad and any number of steps", () => {
+    for (let a = 0; a < 200; a += 1) {
+      for (const minutes of [50, 500, 5000, 40000]) {
+        const now = autoCountsFor(`ad-${a}`, {}, live, segments, at(minutes));
+        expect(now.clicks, `ad-${a} after ${minutes} min`).toBeLessThan(now.views);
+      }
+    }
+  });
+
+  it("holds step by step too, not only in the end", () => {
+    for (let a = 0; a < 30; a += 1) {
+      for (let m = 50; m <= 20000; m += 50) {
+        const now = autoCountsFor(`ad-${a}`, {}, live, segments, at(m));
+        expect(now.clicks).toBeLessThan(now.views);
+      }
+    }
+  });
+
+  it("holds with a fixed number of views per step and random clicks", () => {
+    for (const perStep of [1, 2, 5, 10]) {
+      const now = autoCountsFor("ad-7", { autoViewsPerStep: perStep }, live, segments, at(5000));
+      expect(now.views).toBe(perStep * 100);
+      expect(now.clicks).toBeLessThan(now.views);
+    }
+  });
+
+  it("keeps clicks below views whatever the numbers are (a last safety for numbers set by hand)", () => {
+    expect(clicksBelowViews({ views: 10, clicks: 4 })).toEqual({ views: 10, clicks: 4 });
+    expect(clicksBelowViews({ views: 76, clicks: 84 })).toEqual({ views: 76, clicks: 75 });
+    expect(clicksBelowViews({ views: 10, clicks: 10 })).toEqual({ views: 10, clicks: 9 });
+    expect(clicksBelowViews({ views: 0, clicks: 3 })).toEqual({ views: 0, clicks: 0 });
+    expect(clicksBelowViews({ views: 0, clicks: 0 })).toEqual({ views: 0, clicks: 0 });
+  });
+
+  it("the card numbers never show clicks above views, with or without the automatic clock (the 72 views / 88 clicks seen on a card)", () => {
+    const ad = { listingId: "ad-9", listing: live, now: at(500) };
+    const heavy = { realViews: 72, realClicks: 88 };
+    expect(shownWithAuto(heavy, { ...ad, segments: [] })).toEqual({ views: 72, clicks: 71 });
+    const withClock = shownWithAuto(heavy, { ...ad, segments });
+    expect(withClock.clicks).toBeLessThan(withClock.views);
+    const set = { viewsSet: 76, viewsRealAtSet: 0, clicksSet: 84, clicksRealAtSet: 0 };
+    expect(shownWithAuto(set, { ...ad, segments: [] })).toEqual({ views: 76, clicks: 75 });
+  });
+
+  it("accepts a pair only when clicks are fewer than views, or both are 0", () => {
+    expect(validCountPair(65, 20)).toBe(true);
+    expect(validCountPair(1, 0)).toBe(true);
+    expect(validCountPair(0, 0)).toBe(true);
+    expect(validCountPair(5, 5)).toBe(false);
+    expect(validCountPair(5, 9)).toBe(false);
+    expect(validCountPair(0, 1)).toBe(false);
   });
 });

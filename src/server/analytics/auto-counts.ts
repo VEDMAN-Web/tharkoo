@@ -135,18 +135,62 @@ export function autoAmount(listingId: string, type: "view" | "click", steps: num
   return sum;
 }
 
-/** What `steps` steps add: a fixed amount per step when the admin set one, else the ad's own random 1 to 10 numbers. */
-function amountOf(listingId: string, type: "view" | "click", steps: number, perStep: number | null | undefined): number {
-  if (typeof perStep === "number" && Number.isFinite(perStep) && perStep >= 0) return Math.min(MAX_STEPS, Math.floor(steps)) * Math.floor(perStep);
-  return autoAmount(listingId, type, steps);
+const isFixed = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
+
+/** What `steps` steps add to the views: a fixed amount per step when the admin set one, else the ad's own random 1 to 10 numbers. */
+function viewsOf(listingId: string, steps: number, perStep: number | null | undefined): number {
+  if (isFixed(perStep)) return Math.min(MAX_STEPS, Math.floor(steps)) * Math.floor(perStep);
+  return autoAmount(listingId, "view", steps);
+}
+
+/**
+ * What `steps` steps add to the clicks. A fixed amount when the admin set one. Otherwise each step adds a part of that step's views
+ * (between 15 and 75 percent, from the ad's own seeded numbers, rounded down), so the clicks added are always fewer than the views
+ * added: views stay above clicks, however many steps pass.
+ */
+function clicksOf(listingId: string, steps: number, perStep: number | null | undefined, viewsPerStep: number | null | undefined): number {
+  if (isFixed(perStep)) return Math.min(MAX_STEPS, Math.floor(steps)) * Math.floor(perStep);
+  const count = Math.min(MAX_STEPS, Math.max(0, Math.floor(steps)));
+  let v = fnv1a(`${listingId}:view`);
+  let r = fnv1a(`${listingId}:share`);
+  let sum = 0;
+  for (let i = 0; i < count; i += 1) {
+    v ^= v << 13;
+    v >>>= 0;
+    v ^= v >>> 17;
+    v ^= v << 5;
+    v >>>= 0;
+    r ^= r << 13;
+    r >>>= 0;
+    r ^= r >>> 17;
+    r ^= r << 5;
+    r >>>= 0;
+    const gain = isFixed(viewsPerStep) ? Math.floor(viewsPerStep) : 1 + (v % 10);
+    sum += Math.floor(gain * (0.15 + ((r % 1000) / 1000) * 0.6));
+  }
+  return sum;
+}
+
+/**
+ * The rule for what visitors see: views are always more than clicks. Clicks are kept below the views (and are 0 when there are no
+ * views). A last safety for numbers that were set by hand, or real clicks that came in without a counted view.
+ */
+export function clicksBelowViews(shown: { views: number; clicks: number }): { views: number; clicks: number } {
+  const views = Math.max(0, shown.views);
+  return { views, clicks: Math.max(0, Math.min(shown.clicks, views - 1)) };
+}
+
+/** Is a views and clicks pair allowed: clicks fewer than views, or both 0. */
+export function validCountPair(views: number, clicks: number): boolean {
+  return (views === 0 && clicks === 0) || clicks < views;
 }
 
 /** The auto views and clicks of an ad at `now`: what was banked before the current amount setting, plus the steps since. */
 export function autoCountsFor(listingId: string, state: AutoState, listing: AutoListing, segments: readonly AutoSegment[], now: number): { views: number; clicks: number } {
   const steps = autoStepsFor(state, listing, segments, now);
   return {
-    views: Math.max(0, state.autoViewsBase ?? 0) + (steps === 0 ? 0 : amountOf(listingId, "view", steps, state.autoViewsPerStep)),
-    clicks: Math.max(0, state.autoClicksBase ?? 0) + (steps === 0 ? 0 : amountOf(listingId, "click", steps, state.autoClicksPerStep)),
+    views: Math.max(0, state.autoViewsBase ?? 0) + (steps === 0 ? 0 : viewsOf(listingId, steps, state.autoViewsPerStep)),
+    clicks: Math.max(0, state.autoClicksBase ?? 0) + (steps === 0 ? 0 : clicksOf(listingId, steps, state.autoClicksPerStep, state.autoViewsPerStep)),
   };
 }
 

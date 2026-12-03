@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { createPlaceAction } from "@/server/locations/admin-actions";
+import { useEffect, useRef, useState } from "react";
+import { createPlaceAction, loadCountryPlacesAction } from "@/server/locations/admin-actions";
 import { Notice } from "@/components/admin/ui";
 import type { AdFormPlace } from "@/server/listings/admin-form";
 
@@ -19,6 +19,8 @@ interface Props {
   value: PlaceChoice;
   onChange: (next: PlaceChoice) => void;
   onPlaceAdded: (place: AdFormPlace) => void;
+  /** Called with the places of a country that was just loaded (the form starts with only some countries' places). */
+  onPlacesLoaded?: (places: AdFormPlace[]) => void;
 }
 
 const field = { display: "grid", gap: 4, minWidth: 0 } as const;
@@ -41,8 +43,10 @@ function Select({ label, value, options, onChange, disabled, help }: { label: st
 }
 
 /** Country, then state, then city, then district. A city that is missing can be added under the chosen state. */
-export function AdPlacePicker({ places, value, onChange, onPlaceAdded }: Props) {
+export function AdPlacePicker({ places, value, onChange, onPlaceAdded, onPlacesLoaded }: Props) {
   const [newCity, setNewCity] = useState("");
+  const [loadingCountry, setLoadingCountry] = useState(false);
+  const asked = useRef<Set<string>>(new Set());
   const [note, setNote] = useState<{ kind: "info" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const countries = places.filter((place) => place.type === "country");
@@ -50,6 +54,27 @@ export function AdPlacePicker({ places, value, onChange, onPlaceAdded }: Props) 
   const cityParent = value.stateId || value.countryId;
   const cities = places.filter((place) => place.type === "city" && place.parentId === cityParent);
   const districts = places.filter((place) => place.type === "district" && place.parentId === value.cityId);
+
+  // A country whose states and cities are not in the form yet is fetched when it is chosen.
+  const countryId = value.countryId;
+  const known = places.some((place) => place.type !== "country" && (place.parentId === countryId || places.some((parent) => parent.id === place.parentId && parent.parentId === countryId)));
+  // The latest callback is read when the answer arrives, so a parent that makes a new function on every draw cannot cancel the load.
+  const loaded = useRef(onPlacesLoaded);
+  useEffect(() => {
+    loaded.current = onPlacesLoaded;
+  });
+  useEffect(() => {
+    if (!countryId || known || asked.current.has(countryId) || !loaded.current) return;
+    asked.current.add(countryId);
+    setLoadingCountry(true);
+    loadCountryPlacesAction(countryId)
+      .then((result) => {
+        if (result.ok) loaded.current?.(result.places);
+        else asked.current.delete(countryId);
+      })
+      .catch(() => asked.current.delete(countryId))
+      .finally(() => setLoadingCountry(false));
+  }, [countryId, known]);
 
   async function addCity() {
     setBusy(true);
@@ -76,7 +101,7 @@ export function AdPlacePicker({ places, value, onChange, onPlaceAdded }: Props) 
         value={value.stateId}
         options={states}
         disabled={!value.countryId}
-        help={value.countryId && states.length === 0 ? "This country has no states yet. Add one in Locations first." : undefined}
+        help={loadingCountry ? "Loading the places of this country..." : value.countryId && states.length === 0 ? "This country has no states yet. Add one in Locations first." : undefined}
         onChange={(stateId) => onChange({ ...NO_PLACE, countryId: value.countryId, stateId })}
       />
       <Select

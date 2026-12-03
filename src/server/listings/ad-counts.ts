@@ -4,7 +4,7 @@ import { connectDb } from "@/lib/db";
 import { isAdminRole } from "@/lib/ui/site-content";
 import { AuditRepository } from "@/server/audit";
 import { ForbiddenError, NotFoundError, ValidationError } from "@/server/http";
-import { afterAmountChange, afterChange, isRunning } from "@/server/analytics/auto-counts";
+import { afterAmountChange, afterChange, isRunning, validCountPair } from "@/server/analytics/auto-counts";
 import { autoNow, shownWithAuto, type ShownCounts } from "@/server/analytics/shown";
 import { readViewsSettings } from "@/server/analytics/views-settings";
 import { AdCounter } from "@/server/models/ad-event";
@@ -82,6 +82,7 @@ export async function setAdCounts(input: {
   if (!isAdminRole(input.actor.roles)) throw new ForbiddenError("Only an admin can change views and clicks");
   const parsed = adCountsBodySchema.safeParse({ views: input.views, clicks: input.clicks });
   if (!parsed.success) throw new ValidationError("Enter whole numbers, 0 or more");
+  if (!validCountPair(parsed.data.views, parsed.data.clicks)) throw new ValidationError("Views must be more than clicks. Write fewer clicks than views.");
   if (!Types.ObjectId.isValid(input.listingId)) throw new NotFoundError("Ad not found");
   await connectDb();
   const listingId = new Types.ObjectId(input.listingId);
@@ -190,6 +191,10 @@ export async function setAdAmount(input: {
   const views = perStepSchema.safeParse(input.viewsPerStep);
   const clicks = perStepSchema.safeParse(input.clicksPerStep);
   if (!views.success || !clicks.success) throw new ValidationError(`Write whole numbers from 0 to ${MAX_PER_STEP}, or leave the box empty for a random 1 to 10`);
+  // Views stay above clicks: a fixed number of clicks needs a fixed number of views that is more than it.
+  if (clicks.data !== null && (views.data === null || !validCountPair(views.data, clicks.data))) {
+    throw new ValidationError("Clicks per step must be fewer than views per step, and views per step must be written too.");
+  }
   if (!Types.ObjectId.isValid(input.listingId)) throw new NotFoundError("Ad not found");
   await connectDb();
   const listingId = new Types.ObjectId(input.listingId);

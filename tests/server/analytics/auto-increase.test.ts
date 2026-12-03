@@ -79,7 +79,8 @@ describe("auto increase of the shown views and clicks", () => {
     const after10 = (await shownOf(ad.slug!))!;
     expect(after10.views).toBeGreaterThanOrEqual(10);
     expect(after10.views).toBeLessThanOrEqual(100);
-    expect(after10.clicks).toBeGreaterThanOrEqual(10);
+    expect(after10.clicks).toBeGreaterThanOrEqual(0);
+    expect(after10.clicks).toBeLessThan(after10.views);
     at(550);
     const after11 = (await shownOf(ad.slug!))!;
     expect(after11.views).toBeGreaterThan(after10.views);
@@ -253,5 +254,40 @@ describe("auto increase of the shown views and clicks", () => {
     await expect(setAdAmount({ listingId: String(ad._id), viewsPerStep: 5, clicksPerStep: 2, actor: { id: "x", roles: ["support"] }, requestId: "r" })).rejects.toThrow();
     await expect(setAdAmount({ listingId: String(ad._id), viewsPerStep: 2.5, clicksPerStep: null, actor: adminActor, requestId: "r" })).rejects.toThrow();
     await expect(setAdAmount({ listingId: String(ad._id), viewsPerStep: -1, clicksPerStep: null, actor: adminActor, requestId: "r" })).rejects.toThrow();
+  });
+
+  it("views stay above clicks on every card: set by hand, from real visits and from the automatic increase", async () => {
+    const ad = await seed();
+    // By hand: clicks must be fewer than views.
+    await expect(setAdCounts({ listingId: String(ad._id), views: 5, clicks: 5, actor: adminActor, requestId: "r1" })).rejects.toThrow(/more than clicks/);
+    await expect(setAdCounts({ listingId: String(ad._id), views: 5, clicks: 9, actor: adminActor, requestId: "r2" })).rejects.toThrow(/more than clicks/);
+    await expect(setAdCounts({ listingId: String(ad._id), views: 0, clicks: 1, actor: adminActor, requestId: "r3" })).rejects.toThrow(/more than clicks/);
+    await setAdCounts({ listingId: String(ad._id), views: 65, clicks: 20, actor: adminActor, requestId: "r4" });
+    expect(await shownOf(ad.slug!)).toEqual({ views: 65, clicks: 20 });
+    // A click that arrives with no counted view on that ad is not shown above the views.
+    await clearMemoryMongo();
+    const lone = await seed();
+    await recordAdEvents([{ slug: lone.slug!, type: "click" }], { visitorKey: "visitor-click-only", isStaff: false, isBot: false });
+    expect(await shownOf(lone.slug!)).toEqual({ views: 0, clicks: 0 });
+    // Automatic: after many steps clicks are still fewer than views.
+    at(0);
+    await saveViewsSettings(admin, { on: true, intervalMin: 50 });
+    for (const m of [60, 600, 6000, 60000]) {
+      at(m);
+      const now = (await shownOf(lone.slug!))!;
+      expect(now.clicks).toBeLessThan(now.views);
+    }
+  });
+
+  it("a fixed number of clicks per step needs a fixed number of views per step that is more", async () => {
+    const ad = await seed();
+    const set = (viewsPerStep: number | null, clicksPerStep: number | null) => setAdAmount({ listingId: String(ad._id), viewsPerStep, clicksPerStep, actor: adminActor, requestId: "r" });
+    await expect(set(5, 5)).rejects.toThrow(/fewer than views/);
+    await expect(set(2, 7)).rejects.toThrow(/fewer than views/);
+    await expect(set(null, 3)).rejects.toThrow(/fewer than views/);
+    await expect(set(5, 2)).resolves.toBeTruthy();
+    await expect(set(5, null)).resolves.toBeTruthy();
+    await expect(set(null, null)).resolves.toBeTruthy();
+    await expect(set(0, 0)).resolves.toBeTruthy();
   });
 });

@@ -37,7 +37,7 @@ export function ViewsClicksSetting({ initial }: { initial: { on: boolean; interv
     setNotice({
       kind: "info",
       text: result.on
-        ? `Saved. The numbers on the ad cards grow, and every ${result.intervalMin} minutes each ad adds 1 to 10 views and 1 to 10 clicks.`
+        ? `Saved. The numbers on the ad cards grow, and every ${result.intervalMin} minutes each ad adds 1 to 10 views and fewer clicks.`
         : "Saved. No number on any ad card moves now. They carry on from where they stopped when you turn this on.",
     });
   }
@@ -46,7 +46,7 @@ export function ViewsClicksSetting({ initial }: { initial: { on: boolean; interv
     <SettingItem
       id="views-clicks-title"
       title="Views and clicks on ad cards"
-      help="ON: the numbers grow with real visits, and every few minutes each live ad adds 1 to 10 views and 1 to 10 clicks by itself. OFF: no number on any ad moves (real counts are still kept for the seller statistics). A paused ad, or an ad with its own switch off, stops and carries on from where it stopped. Press Save to start the automatic increase; until you save once, nothing is added."
+      help="ON: the numbers grow with real visits, and every few minutes each live ad adds 1 to 10 views and some clicks by itself (always fewer clicks than views). OFF: no number on any ad moves (real counts are still kept for the seller statistics). A paused ad, or an ad with its own switch off, stops and carries on from where it stopped. Press Save to start the automatic increase; until you save once, nothing is added."
     >
       <Toggle checked={on} onChange={setOn} label="Numbers on the ad cards grow" disabled={busy} />
       <div className="adm-k-field">
@@ -66,7 +66,7 @@ export function ViewsClicksSetting({ initial }: { initial: { on: boolean; interv
         />
       </div>
       <p className="adm-k-help" data-tk="views-amount">
-        Every step, each live ad gets a random 1 to 10 more views and a random 1 to 10 more clicks (a different number for each ad).
+        Every step, each live ad gets a random 1 to 10 more views and fewer clicks than views (a different number for each ad). Views are always more than clicks.
       </p>
       <p className="adm-k-help" data-tk="views-started">
         {started === null ? "The automatic increase has not started yet." : `The automatic increase started on ${new Date(started).toLocaleString("en-IN")}.`}
