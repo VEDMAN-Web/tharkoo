@@ -316,7 +316,7 @@ function Screen({ ad, history }: { ad: StaffAd; history: AdHistory }) {
             <section className="adm-ae-sec" aria-labelledby="ae-location">
               <div className="adm-ae-sec-head"><h2 id="ae-location">Location</h2><p>Shown on the ad and used for city pages.</p></div>
               <div className="adm-ae-sec-body" data-tk="ad-location">
-                {edit ? <AdPlacePicker places={places} value={placeChoice} onChange={choosePlace} onPlaceAdded={(place) => setPlaces((now) => [...now, place])} /> : <p className="adm-ae-static">{ad.place || "none"}</p>}
+                {edit ? <AdPlacePicker places={places} value={placeChoice} onChange={choosePlace} onPlaceAdded={(place) => setPlaces((now) => [...now, place])} onPlacesLoaded={(list) => setPlaces((now) => { const have = new Set(now.map((place) => place.id)); return [...now, ...list.filter((place) => !have.has(place.id))]; })} /> : <p className="adm-ae-static">{ad.place || "none"}</p>}
                 {errors.cityId ? <p className="adm-k-err">{errors.cityId}</p> : null}
               </div>
             </section>

@@ -24,7 +24,11 @@ export function CountsForm({ listingId, initial }: { listingId: string; initial:
     const c = parse(clicksStep);
     const bad = (n: number | null) => n !== null && (!Number.isInteger(n) || n < 0 || n > 10000);
     if (bad(v) || bad(c)) {
-      setMessage({ kind: "error", text: "Write whole numbers from 0 to 10000, or leave the box empty for a random 1 to 10." });
+      setMessage({ kind: "error", text: "Write whole numbers from 0 to 10000, or leave the box empty for a random amount." });
+      return;
+    }
+    if (c !== null && (v === null || !(c < v || (v === 0 && c === 0)))) {
+      setMessage({ kind: "error", text: "Clicks per step must be fewer than views per step. Write the views per step too." });
       return;
     }
     setBusy(true);
@@ -64,6 +68,10 @@ export function CountsForm({ listingId, initial }: { listingId: string; initial:
     const c = Number(clicks);
     if (!Number.isInteger(v) || v < 0 || !Number.isInteger(c) || c < 0) {
       setMessage({ kind: "error", text: "Enter whole numbers, 0 or more." });
+      return;
+    }
+    if (!(c < v || (v === 0 && c === 0))) {
+      setMessage({ kind: "error", text: "Views must be more than clicks. Write fewer clicks than views." });
       return;
     }
     setBusy(true);
@@ -124,7 +132,7 @@ export function CountsForm({ listingId, initial }: { listingId: string; initial:
         ) : null}
         <div style={{ display: "grid", gap: 12 }} data-tk="ad-amount">
           <p className="t-small text-muted" style={{ margin: 0 }}>
-            Added every automatic step. Leave a box empty for a random 1 to 10 each step. Write a number (for example 5) to add exactly that every step.
+            Added every automatic step. Leave the views box empty for a random 1 to 10 views each step; clicks are then a part of those views, so they stay fewer. Write a number (for example 5 views and 2 clicks) to add exactly that every step. Clicks must always be fewer than views.
           </p>
           <div style={pair}>
             <div className="adm-field">

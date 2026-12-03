@@ -177,7 +177,7 @@ export async function getStaffAd(roles: readonly string[], id: string): Promise<
     videoIds: ((listing.mediaIds as Types.ObjectId[]) ?? []).map(String).filter((mediaId) => kinds.get(mediaId) === "video"),
     ownerEmail: owner?.email ?? "",
     mediaLimit: AD_MEDIA_MAX,
-    options: await loadAdFormOptions(),
+    options: await loadAdFormOptions(listing.cityId ? String(listing.cityId) : null),
     expiresAt: listing.expiresAt ? new Date(listing.expiresAt as Date).toISOString() : null,
     createdAt: listing.createdAt ? new Date(listing.createdAt as Date).toISOString() : null,
     seller: { id: String(listing.ownerId), name: owner?.displayName ?? "unknown", liveAds, idCheck: owner?.verificationStatus ?? "unknown" },
