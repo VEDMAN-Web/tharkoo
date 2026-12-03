@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { invalidateTags } from "@/lib/cache";
 import { Location } from "@/server/models";
+import { buildCountryDirectory } from "@/server/locations/countries";
 import { childLocations, cities, districts, listLocations, loadLocations, resolveLocations, siblingCities, states } from "@/server/locations/service";
 import { clearMemoryMongo, connectMemoryMongo, disconnectMemoryMongo } from "../../setup/mongo";
 
@@ -100,5 +101,14 @@ describe("many places", () => {
     const started = performance.now();
     for (let i = 0; i < 20; i += 1) await listLocations({ type: "city" });
     expect(performance.now() - started).toBeLessThan(1500);
+  });
+
+  it("builds the country directory for tens of thousands of places in reasonable time", async () => {
+    const rows = await loadLocations();
+    const started = performance.now();
+    const directory = buildCountryDirectory(rows as never, new Map());
+    expect(performance.now() - started).toBeLessThan(5000);
+    expect(directory).toHaveLength(COUNTRIES);
+    expect(directory.reduce((sum, country) => sum + country.cities.length, 0)).toBe(COUNTRIES * STATES_PER_COUNTRY * CITIES_PER_STATE);
   });
 });

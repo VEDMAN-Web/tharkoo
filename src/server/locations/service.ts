@@ -135,19 +135,21 @@ function enabled(row: LocationRow) {
   return row.enabled !== false;
 }
 
-export async function listLocations(input: { type?: LocationLevel; parentId?: string; q?: string }) {
+export async function listLocations(input: { type?: LocationLevel; parentId?: string; q?: string; country?: string }) {
   await connectDb();
   const rows = await loadLocations();
   const lookup = indexOf(rows);
   const index = lookup.byId;
   const q = input.q ? safeSearch(input.q) : "";
   const pattern = q ? new RegExp(q, "i") : null;
-  const key = `${input.type ?? ""}|${input.parentId ?? ""}`;
+  // With a country, the cities or the states of that country only (the other levels are not tied to a country here).
+  const scoped = input.country && (input.type === "city" || input.type === "state") ? input.country : "";
+  const key = `${input.type ?? ""}|${input.parentId ?? ""}|${scoped}`;
   if (!pattern) {
     const done = lookup.listed.get(key);
     if (done) return [...done];
   }
-  const pool = input.parentId ? (lookup.childrenOf.get(input.parentId) ?? NONE) : input.type ? (lookup.byType.get(input.type) ?? NONE) : rows;
+  const pool = scoped ? await countryPool(lookup, scoped, input.type as "city" | "state") : input.parentId ? (lookup.childrenOf.get(input.parentId) ?? NONE) : input.type ? (lookup.byType.get(input.type) ?? NONE) : rows;
   const list = pool
     .filter((row) => enabled(row))
     .filter((row) => (input.type ? row.type === input.type : true))
@@ -157,6 +159,17 @@ export async function listLocations(input: { type?: LocationLevel; parentId?: st
     .map((row) => presentLocation(row, index));
   if (!pattern) lookup.listed.set(key, list);
   return pattern ? list : [...list];
+}
+
+/** The enabled cities or states of one country as rows. Empty for an unknown or disabled country. */
+async function countryPool(lookup: RowIndex, countrySlug: string, type: "city" | "state"): Promise<LocationRow[]> {
+  if (type === "city") {
+    const ids = await cityIdsOfCountry(countrySlug);
+    return ids.map((id) => lookup.byId.get(String(id))).filter((row): row is LocationRow => Boolean(row));
+  }
+  const country = (lookup.byType.get("country") ?? NONE).find((row) => enabled(row) && row.slug === countrySlug);
+  if (!country?._id) return NONE;
+  return (lookup.childrenOf.get(String(country._id)) ?? NONE).filter((row) => row.type === "state");
 }
 
 export async function childLocations(id: string) {

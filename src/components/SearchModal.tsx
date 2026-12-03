@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
 import { useFocusTrap } from "./ui/useFocusTrap";
 import { SEARCH_FROM, SearchSelect, placeChoices } from "./ui/SearchSelect";
+import { useSiteCountrySlug } from "@/components/SiteCountry";
 import { api } from "@/lib/ui/api";
 import { searchPath } from "@/lib/urls";
 import { useUrlPaths } from "./UrlPaths";
@@ -28,6 +29,7 @@ export function SearchModal({
   const router = useRouter();
   const paths = useUrlPaths();
   const ref = useFocusTrap<HTMLFormElement>(true, onClose);
+  const country = useSiteCountrySlug();
   const [cats, setCats] = useState<Cat[]>(categories);
   const [regions, setRegions] = useState<Region[]>([]);
   const [cities, setCities] = useState<City[]>([]);
@@ -47,10 +49,11 @@ export function SearchModal({
     api<{ categories: Cat[] }>("/api/categories").then((res) => {
       if (res.ok && res.data.categories?.length) setCats(res.data.categories);
     });
-    api<{ locations: Region[] }>("/api/locations?type=state").then((res) => {
+    const scope = `&country=${encodeURIComponent(country)}`;
+    api<{ locations: Region[] }>(`/api/locations?type=state${scope}`).then((res) => {
       if (res.ok) setRegions(res.data.locations || []);
     });
-    api<{ locations: City[] }>("/api/locations?type=city").then((res) => {
+    api<{ locations: City[] }>(`/api/locations?type=city${scope}`).then((res) => {
       if (res.ok) setCities(res.data.locations || []);
     });
     const id = window.setTimeout(() => {
@@ -62,7 +65,7 @@ export function SearchModal({
       }
     }, 0);
     return () => window.clearTimeout(id);
-  }, []);
+  }, [country]);
 
   const cityOptions = useMemo(
     () => cities.filter((item) => !region || item.stateSlug === region),

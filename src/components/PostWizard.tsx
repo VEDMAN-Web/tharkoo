@@ -11,6 +11,8 @@ import { PickGroup } from "@/components/post/PickGroup";
 import { cleanAttrs, isChipField, LONG_LIST, needsMoreStep, stepFromUrl, stepsFor, urlStepOf, DEFAULT_PICK_LIMIT, draftToForm, errorsForStep, needsIdCheck, picksOf, telegramHandle, textOf, validateContact, validatePost, progressPercent, type NewPostStep, type PostAttrs, type SavedDraft } from "@/lib/ui/post-form";
 import { loginPath, postAdPath } from "@/lib/urls";
 import { useUrlPaths } from "./UrlPaths";
+import { readCountryCookie } from "./SiteCountry";
+import { DEFAULT_COUNTRY_SLUG } from "@/server/locations/country-scope";
 import { useT } from "./help/UiTextProvider";
 import { HelpCard } from "./ui/HelpCard";
 import { AdCard } from "./ui/AdCard";
@@ -263,7 +265,7 @@ export function PostWizard({
     }
     loadPostSubcategories().then(setSubsByCategory).catch(() => setSubsByCategory({}));
     if (!initialCities?.length) {
-      api<{ locations: Place[] }>("/api/locations?type=city").then((res) => {
+      api<{ locations: Place[] }>(`/api/locations?type=city&country=${encodeURIComponent(readCountryCookie() || DEFAULT_COUNTRY_SLUG)}`).then((res) => {
         if (res.ok) setCities([...(res.data.locations || [])].sort((a, b) => a.name.localeCompare(b.name)));
       });
     }

@@ -4,7 +4,7 @@ import { getCategories, getHomepageContent } from "@/lib/queries";
 import { countryPath, placePath, searchPath } from "@/lib/urls";
 import { withUrlSeo } from "@/lib/seo/override";
 import { withSeoDefaults } from "@/lib/ui/meta-defaults";
-import { loadCountryDirectory } from "@/server/locations/countries";
+import { loadCountryDirectory, topDirectoryCities } from "@/server/locations/countries";
 import { getPaths } from "@/server/urls/service";
 import { readShellConfig } from "@/server/site-links/shell-config";
 import { textOverrides } from "@/app/admin/ui-text/store";
@@ -75,11 +75,16 @@ export default async function CountriesPage() {
               <span className="tkn-co-count">{adsLabel(country.count)}</span>
             </div>
             <div className="tk-pills tk-pills-left">
-              {country.cities.map((city) => (
+              {topDirectoryCities(country.cities.filter((city) => city.count > 0)).map((city) => (
                 <Link key={city.slug} href={placePath(first, city.slug)} className="tk-pill" prefetch={false}>
                   {city.name} ({city.count})
                 </Link>
               ))}
+              {country.cities.length > topDirectoryCities(country.cities.filter((city) => city.count > 0)).length ? (
+                <Link href={countryPath(country.slug)} className="tk-pill" prefetch={false}>
+                  {"See all " + country.cities.length.toLocaleString("en-IN") + " cities"}
+                </Link>
+              ) : null}
             </div>
           </li>
         ))}

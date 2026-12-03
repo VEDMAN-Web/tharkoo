@@ -2,7 +2,8 @@ import type { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { AdCounter } from "@/server/models/ad-event";
 import { Listing } from "@/server/models/listing";
-import { shownFrom, type ShownCounts } from "@/server/analytics/shown";
+import { shownWithAuto, type ShownCounts } from "@/server/analytics/shown";
+import { readViewsSettings } from "@/server/analytics/views-settings";
 
 const CACHE_MS = 15_000;
 const CACHE_LIMIT = 500;
@@ -13,14 +14,16 @@ export async function shownCountsFor(slugs: string[]): Promise<Record<string, Sh
   if (slugs.length === 0) return {};
   await connectDb();
   const listings = await Listing.find({ slug: { $in: slugs } })
-    .select("_id slug")
-    .lean<{ _id: Types.ObjectId; slug?: string }[]>();
+    .select("_id slug status publishedAt createdAt")
+    .lean<{ _id: Types.ObjectId; slug?: string; status?: string; publishedAt?: Date; createdAt?: Date }[]>();
+  const settings = await readViewsSettings();
+  const now = Date.now();
   const counters = await AdCounter.find({ listingId: { $in: listings.map((row) => row._id) } }).lean();
   const byId = new Map(counters.map((row) => [String(row.listingId), row]));
   const items: Record<string, ShownCounts> = {};
   for (const listing of listings) {
     if (!listing.slug) continue;
-    items[listing.slug] = shownFrom(byId.get(String(listing._id)));
+    items[listing.slug] = shownWithAuto(byId.get(String(listing._id)), { listingId: String(listing._id), listing, segments: settings.segments, now });
   }
   return items;
 }

@@ -1,4 +1,5 @@
-import { getCategories, getCities, getStates, listingCountsByCategoryCity } from "@/lib/queries";
+import Link from "next/link";
+import { getCategories, getCitiesFor, getStatesFor, listingCountsByCategoryCity } from "@/lib/queries";
 import { citiesPath, joinPath, placePath, searchPath } from "@/lib/urls";
 import { withUrlSeo } from "@/lib/seo/override";
 import { hubCopy } from "@/lib/seo-site";
@@ -30,8 +31,8 @@ export async function generateMetadata() {
 export default async function CitiesPage() {
   const paths = await getPaths();
   const [states, cities, categories, counts, hub, shell] = await Promise.all([
-    getStates(),
-    getCities(),
+    getStatesFor(null),
+    getCitiesFor(null),
     getCategories().catch(() => []),
     listingCountsByCategoryCity().catch(() => []),
     hubCopy(citiesPath(paths), { intro: "", faqs: [] }),
@@ -93,16 +94,17 @@ export default async function CitiesPage() {
         stateLetters={stateLetters}
         searchHref={searchPath(paths)}
       >
-        {hub.intro || hub.faqs.length ? (
-          <div className="tk-container" style={{ paddingBottom: 32 }}>
-            {hub.intro ? <p className="tk-seo-foot">{hub.intro}</p> : null}
-            {hub.faqs.map((item) => (
-              <p key={item.q} className="tk-seo-foot">
-                <strong>{item.q}</strong> {item.a}
-              </p>
-            ))}
-          </div>
-        ) : null}
+        <div className="tk-container" style={{ paddingBottom: 32 }}>
+          <p className="tk-seo-foot" data-tk="cities-other-countries">
+            Looking for another country? <Link href="/countries/" prefetch={false}>Browse all countries</Link>.
+          </p>
+          {hub.intro ? <p className="tk-seo-foot">{hub.intro}</p> : null}
+          {hub.faqs.map((item) => (
+            <p key={item.q} className="tk-seo-foot">
+              <strong>{item.q}</strong> {item.a}
+            </p>
+          ))}
+        </div>
       </CitiesView>
     </>
   );

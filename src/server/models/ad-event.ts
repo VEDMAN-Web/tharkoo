@@ -33,6 +33,21 @@ export interface AdCounterDoc {
   clicksRealAtSet: number;
   countsSetAt?: Date | null;
   countsSetBy?: string | null;
+  /** Real views and clicks that came in while counting was off (overall switch or this ad's switch). The shown number leaves them out. */
+  offViews?: number;
+  offClicks?: number;
+  /** The auto part at the moment the admin set the number, so a set number is exact and auto goes on from there. */
+  viewsAutoAtSet?: number;
+  clicksAutoAtSet?: number;
+  /** Auto increase (see analytics/auto-counts.ts). autoOff: this ad's own switch. autoBank: steps earned in earlier running periods. autoRunSince: start of the current one. */
+  autoOff?: boolean;
+  autoBank?: number;
+  autoRunSince?: Date | null;
+  /** A fixed amount per step for this ad (null or missing = random 1 to 10), and the auto views and clicks banked before the current setting. */
+  autoViewsPerStep?: number | null;
+  autoClicksPerStep?: number | null;
+  autoViewsBase?: number;
+  autoClicksBase?: number;
   updatedAt?: Date;
 }
 
@@ -62,6 +77,18 @@ const adCounterSchema = new Schema<AdCounterDoc>(
     clicksRealAtSet: { type: Number, default: 0, min: 0 },
     countsSetAt: { type: Date, default: null },
     countsSetBy: { type: String, default: null },
+    offViews: { type: Number, default: 0, min: 0 },
+    offClicks: { type: Number, default: 0, min: 0 },
+    viewsAutoAtSet: { type: Number, default: 0, min: 0 },
+    clicksAutoAtSet: { type: Number, default: 0, min: 0 },
+    // No defaults on these three: "never recorded" must stay different from "false / 0 / null".
+    autoOff: { type: Boolean },
+    autoBank: { type: Number, min: 0 },
+    autoRunSince: { type: Date },
+    autoViewsPerStep: { type: Number, min: 0 },
+    autoClicksPerStep: { type: Number, min: 0 },
+    autoViewsBase: { type: Number, min: 0 },
+    autoClicksBase: { type: Number, min: 0 },
   },
   {
     timestamps: { createdAt: false, updatedAt: true },

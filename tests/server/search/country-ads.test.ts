@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as homeAdsGet } from "@/app/api/home-ads/route";
 import { GET as placesGet } from "@/app/api/country-places/route";
+import { GET as locationsGet } from "@/app/api/locations/[[...slug]]/route";
 import { invalidateTags } from "@/lib/cache";
 import { getCitiesFor, getFeed, getStatesFor } from "@/lib/queries";
 import { Category, Listing, Location } from "@/server/models";
@@ -139,5 +140,22 @@ describe("ads by country", () => {
     expect((await getCitiesFor("angola", ["surat"])).map((row) => row.slug).sort()).toEqual(["luanda", "surat"]);
     expect((await getStatesFor("angola", ["gujarat"])).map((row) => row.slug).sort()).toEqual(["gujarat", "luanda-province"]);
     expect(await getCitiesFor("nepal")).toEqual([]);
+  });
+
+  it("the places API lists the cities or states of one country when asked, and everything otherwise", async () => {
+    await seed();
+    const slugs = async (query: string) => {
+      const res = await locationsGet(new Request(`http://localhost/api/locations?${query}`));
+      return ((await res.json()) as { data: { locations: { slug: string }[] } }).data.locations.map((row) => row.slug).sort();
+    };
+    expect(await slugs("type=city&country=angola")).toEqual(["luanda"]);
+    expect(await slugs("type=city&country=india")).toEqual(["surat"]);
+    expect(await slugs("type=state&country=angola")).toEqual(["luanda-province"]);
+    expect(await slugs("type=city&country=nepal")).toEqual([]);
+    expect(await slugs("type=city&country=nowhere")).toEqual([]);
+    expect(await slugs("type=city")).toEqual(["luanda", "surat"]);
+    expect(await slugs("type=city&country=angola&q=lu")).toEqual(["luanda"]);
+    const bad = await locationsGet(new Request("http://localhost/api/locations?type=city&country=a/b"));
+    expect(bad.status).toBe(400);
   });
 });
