@@ -1,3 +1,4 @@
+import { chosenCountrySlug } from "@/server/locations/chosen-country";
 import Link from "next/link";
 import { TrackEvent } from "@/components/analytics/TrackEvent";
 import { notFound } from "next/navigation";
@@ -11,10 +12,10 @@ import { attributePicks, hasFieldPicks, type ListingToggles } from "@/components
 import {
   searchListings,
   getCategories,
-  getCities,
+  getCitiesFor,
   getDistricts,
   getLocationBySlug,
-  getStates,
+  getStatesFor,
   pageOutOfRange,
 } from "@/lib/queries";
 import { postAdPath, searchPath } from "@/lib/urls";
@@ -88,11 +89,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const paths = await getPaths();
   const base = searchPath(paths);
   const path = qs.toString() ? `${base}?${qs.toString()}` : base;
+  const country = await chosenCountrySlug();
   const [feed, loc, states, cities, districts, texts, cardWidth] = await Promise.all([
     feedPromise,
     city ? getLocationBySlug(city) : Promise.resolve(null),
-    getStates(),
-    getCities(),
+    getStatesFor(country, [state]),
+    getCitiesFor(country, [city]),
     city ? getDistricts(city) : Promise.resolve([]),
     textOverrides(),
     loadCardWidth(),

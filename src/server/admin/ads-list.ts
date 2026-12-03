@@ -161,8 +161,10 @@ async function searchFilter(q: string): Promise<QueryFilter<ListingDoc>> {
   if (/^[a-f0-9]{24}$/i.test(q)) return { _id: q.toLowerCase() } as QueryFilter<ListingDoc>;
   if (DEMO_SLUG.test(q.toLowerCase())) return { slug: q.toLowerCase() };
   const owners = await ownersFor(q);
-  const byTitle = { title: { $regex: escapeRegex(q), $options: "i" } };
-  return owners.length ? { $or: [byTitle, { ownerId: { $in: owners } }] } : byTitle;
+  const match = { $regex: escapeRegex(q), $options: "i" };
+  // The words in the ad: its title, and the name or nickname written on the ad (the "Isha, 27" on the card). Plus the seller, when the text is a name, an email or a phone number.
+  const words: QueryFilter<ListingDoc>[] = [{ title: match }, { nickname: match }];
+  return owners.length ? { $or: [...words, { ownerId: { $in: owners } }] } : { $or: words };
 }
 
 async function cityFilter(name: string): Promise<QueryFilter<ListingDoc>> {

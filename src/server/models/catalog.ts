@@ -102,6 +102,8 @@ export interface LocationDoc {
   enabled?: boolean;
   order?: number;
   countryCode?: string;
+  /** Countries only: listed under "Popular" in the header menu. When no enabled country has it set, every enabled country counts as popular. */
+  popular?: boolean;
   oldSlugs?: string[];
   seoTitle?: string;
   seoDescription?: string;
@@ -213,6 +215,7 @@ const locationSchema = new Schema<LocationDoc>(
     enabled: { type: Boolean, default: true },
     order: { type: Number, default: 0 },
     countryCode: { type: String, default: "IN" },
+    popular: { type: Boolean },
     oldSlugs: { type: [String], default: [] },
     seoTitle: { type: String, default: "" },
     seoDescription: { type: String, default: "" },

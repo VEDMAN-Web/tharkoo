@@ -23,9 +23,11 @@ export function EmptyState({
       <Title className={heading === "h1" ? "tk-page-h1" : "t-h2"}>{title}</Title>
       <p className="t-body" style={{ color: "var(--muted)" }}>{body}</p>
       {action ? (
-        <Button href={action.href} prefetch={false}>
-          {action.label}
-        </Button>
+        <div className="mt-6">
+          <Button href={action.href} prefetch={false}>
+            {action.label}
+          </Button>
+        </div>
       ) : null}
     </div>
   );

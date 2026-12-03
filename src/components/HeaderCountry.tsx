@@ -19,7 +19,7 @@ type Row = { slug: string; name: string; code: string; ads: number; enabled: boo
 const LEAD_CODE = "IN";
 
 function popularRows(countries: MenuCountry[]): Row[] {
-  const rows = countries.map((country) => ({
+  const rows = countries.filter((country) => country.popular !== false).map((country) => ({
     slug: country.slug,
     name: country.name,
     code: country.code,
@@ -29,20 +29,27 @@ function popularRows(countries: MenuCountry[]): Row[] {
   return rows.sort((a, b) => Number(b.code === LEAD_CODE) - Number(a.code === LEAD_CODE));
 }
 
-/** Every ISO country except the enabled ones (they are in Popular). ISO_COUNTRIES is sorted A to Z already. */
+/**
+ * Every other country, A to Z: the enabled ones the admin did not put under Popular (they work as normal: ads, posting) and every
+ * ISO country that is not enabled.
+ */
 function allRows(countries: MenuCountry[]): Row[] {
   const enabled = new Set(countries.map((country) => country.code.toUpperCase()).filter(Boolean));
-  return ISO_COUNTRIES.filter((country) => !enabled.has(country.code)).map((country) => ({
+  const notPopular: Row[] = countries
+    .filter((country) => country.popular === false)
+    .map((country) => ({ slug: country.slug, name: country.name, code: country.code, ads: country.ads ?? 0, enabled: true }));
+  const others: Row[] = ISO_COUNTRIES.filter((country) => !enabled.has(country.code)).map((country) => ({
     slug: country.slug,
     name: country.name,
     code: country.code,
     ads: 0,
     enabled: false,
   }));
+  return [...notPopular, ...others].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /**
- * H7.4c / H7.10: the country list. A search box, "Popular" (the countries the admin enabled, India first), then
+ * H7.4c / H7.10: the country list. A search box, "Popular" (the enabled countries the admin put there, India first), then
  * "All countries A to Z" (every other country). The chosen country has a tick. Each row shows only the flag and the name.
  * Picking a country sets the site country cookie. An enabled country refreshes the page; any other goes to the home page.
  */

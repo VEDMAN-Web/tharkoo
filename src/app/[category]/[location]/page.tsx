@@ -8,8 +8,8 @@ import { textOverrides } from "@/app/admin/ui-text/store";
 import {
   getCategories,
   getCategory,
-  getCities,
-  getStates,
+  getCitiesFor,
+  getStatesFor,
   getDistricts,
   getFeed,
   getHomepageContent,
@@ -35,6 +35,7 @@ import { getPaths } from "@/server/urls/service";
 import { fallbackLanding, mergeLanding, visibleHeading, type LandingCopy } from "@/lib/seo/landing";
 import { cityGuide, guideSlugs, type CityGuideInput } from "@/lib/seo/city-guide";
 import { findGuide } from "@/lib/queries";
+import { chosenCountrySlug } from "@/server/locations/chosen-country";
 import { blogPath } from "@/lib/urls";
 import { isTopCity } from "@/lib/seo/top-cities";
 import { isCityAlias } from "@/lib/seo/district-alias";
@@ -168,6 +169,7 @@ export default async function LocationPage({ params, searchParams }: Props) {
   Object.assign(filter, attributes);
 
   const canonicalPath = placePath(cat.slug || category, loc.slug || location);
+  const country = await chosenCountrySlug();
   const [seo, site, stars, feed, siblings, districts, paths, heading, counts, categories, cardWidth, states, cities, hero] = await Promise.all([
     getSeoFor("location", category),
     getSite(),
@@ -180,8 +182,8 @@ export default async function LocationPage({ params, searchParams }: Props) {
     listingCountsByCategoryCity().catch(() => []),
     getCategories().catch(() => []),
     loadCardWidth(),
-    getStates().catch(() => []),
-    getCities().catch(() => []),
+    getStatesFor(country, [loc.kind === "state" ? loc.slug : loc.stateSlug, loc.slug]).catch(() => []),
+    getCitiesFor(country, [loc.slug]).catch(() => []),
     getHomepageContent().then(heroBandFrom),
   ]);
   if (sp.page && Number(sp.page) > feed.pages) notFound();

@@ -273,6 +273,69 @@ listingSchema.pre("save", async function () {
   this.addressPath = next;
 });
 
+/**
+ * Views and clicks: the auto increase of an ad only runs while the ad is live. Every change of the status, from any code path (a save,
+ * an update, a bulk update), tells the counter module, which keeps the steps earned so far and starts or stops the ad's running period
+ * (see analytics/auto-counts.ts). The module is loaded when needed, so this file keeps no import of it. A failure there never stops
+ * the status change.
+ */
+type RunAd = { _id: Types.ObjectId; status?: string; publishedAt?: Date; createdAt?: Date };
+
+async function tellRunChanges(changes: { id: Types.ObjectId; before: Record<string, unknown>; after: Record<string, unknown> }[]) {
+  if (changes.length === 0) return;
+  try {
+    const { recordRunChanges } = await import("@/server/analytics/auto-state");
+    await recordRunChanges(changes as never);
+  } catch (error) {
+    console.error("views.auto_hook_failed", error instanceof Error ? error.message : error);
+  }
+}
+
+function statusInUpdate(update: unknown): string | undefined {
+  if (!update || typeof update !== "object" || Array.isArray(update)) return undefined;
+  const body = update as { $set?: { status?: unknown }; status?: unknown };
+  const next = body.$set?.status ?? body.status;
+  return typeof next === "string" ? next : undefined;
+}
+
+listingSchema.post("init", function () {
+  this.$locals.runStatus = this.status;
+});
+listingSchema.pre("save", function () {
+  if (!this.isNew && this.isModified("status")) this.$locals.runChange = { from: this.$locals.runStatus as string | undefined, to: this.status };
+});
+listingSchema.post("save", async function () {
+  const change = this.$locals.runChange as { from?: string; to?: string } | undefined;
+  this.$locals.runChange = undefined;
+  this.$locals.runStatus = this.status;
+  if (!change || change.from === change.to) return;
+  const ad = { publishedAt: this.publishedAt, createdAt: (this as { createdAt?: Date }).createdAt };
+  await tellRunChanges([{ id: this._id as Types.ObjectId, before: { ...ad, status: change.from }, after: { ...ad, status: change.to } }]);
+});
+
+for (const operation of ["updateOne", "updateMany", "findOneAndUpdate"] as const) {
+  listingSchema.pre(operation, async function () {
+    const next = statusInUpdate(this.getUpdate());
+    if (next === undefined) return;
+    const query = this.model.find(this.getFilter()).select("_id status publishedAt createdAt");
+    const rows = await (operation === "updateMany" ? query : query.limit(1)).lean<RunAd[]>();
+    (this as unknown as { _runPrior?: RunAd[]; _runNext?: string })._runPrior = rows;
+    (this as unknown as { _runPrior?: RunAd[]; _runNext?: string })._runNext = next;
+  });
+  listingSchema.post(operation, async function () {
+    const held = this as unknown as { _runPrior?: RunAd[]; _runNext?: string };
+    const rows = held._runPrior;
+    const next = held._runNext;
+    held._runPrior = undefined;
+    if (!rows || next === undefined) return;
+    await tellRunChanges(
+      rows
+        .filter((row) => row.status !== next)
+        .map((row) => ({ id: row._id, before: { status: row.status, publishedAt: row.publishedAt, createdAt: row.createdAt }, after: { status: next, publishedAt: row.publishedAt, createdAt: row.createdAt } })),
+    );
+  });
+}
+
 const listingVersionSchema = new Schema<ListingVersionDoc>(
   {
     listingId: { type: Schema.Types.ObjectId, required: true, index: true },

@@ -30,7 +30,7 @@ async function route(request: Request) {
 
   if (segments.length === 0) {
     const raw: Record<string, string> = {};
-    for (const key of ["type", "parentId", "q"] as const) {
+    for (const key of ["type", "parentId", "q", "country"] as const) {
       const value = url.searchParams.get(key);
       if (value) raw[key] = value;
     }

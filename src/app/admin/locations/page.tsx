@@ -4,7 +4,9 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { getStaffFromHeaders } from "@/lib/admin-auth";
 import { canEditSite } from "@/lib/ui/site-content";
 import { loadPlacesScreen, parsePlacesQuery } from "@/server/locations/screen";
+import { loadPopularCountries } from "@/server/locations/popular";
 import { PlacesScreen } from "./_screen/PlacesScreen";
+import { PopularCountriesCard } from "./_screen/PopularCountriesCard";
 import { tabOf } from "./_screen/model";
 
 export const dynamic = "force-dynamic";
@@ -27,10 +29,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     );
   }
   const params = await searchParams;
-  const data = await loadPlacesScreen(parsePlacesQuery(params));
+  const [data, popular] = await Promise.all([loadPlacesScreen(parsePlacesQuery(params)), loadPopularCountries()]);
   return (
     <AdminShell title="Cities & areas" hasHeader>
       <PlacesScreen data={data} tab={tabOf(one(params.tab))} />
+      <PopularCountriesCard key={popular.map((row) => `${row.slug}:${row.popular}`).join(",")} countries={popular} />
     </AdminShell>
   );
 }

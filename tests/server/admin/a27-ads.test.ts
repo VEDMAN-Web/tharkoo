@@ -84,6 +84,14 @@ describe("the All ads list", () => {
     expect(await titles({ q: "nobody-here" })).toEqual([]);
   });
 
+  it("also finds an ad by the name or nickname written on it", async () => {
+    await ad("Mumbai- BEST HIGH PROFILE", "active", { nickname: "Isha" });
+    await ad("Study table, teak", "active");
+    expect(await titles({ q: "isha" })).toEqual(["Mumbai- BEST HIGH PROFILE"]);
+    expect(await titles({ q: "ISH" })).toEqual(["Mumbai- BEST HIGH PROFILE"]);
+    expect(await titles({ q: "nobody-here" })).toEqual([]);
+  });
+
   it("the junk filter in the database matches the guess on the page", async () => {
     const all = ["htjkjjhhkh", "2 BHK flat near Adajan", "ab", "Coffee and a walk", "zzzzzz", "12345", "Honda Activa 2022"];
     for (const title of all) await ad(title, "active");

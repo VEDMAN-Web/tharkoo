@@ -1,3 +1,4 @@
+import { chosenCountrySlug } from "@/server/locations/chosen-country";
 import { sampleNoteText } from "@/lib/seo/sample-note";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
@@ -17,7 +18,7 @@ import { textOverrides } from "@/app/admin/ui-text/store";
 import {
   getCategories,
   getCategory,
-  getCities,
+  getCitiesFor,
   getCityBySlug,
   getDistricts,
   getFeed,
@@ -25,7 +26,7 @@ import {
   getSeoFor,
   getSite,
   getStarListings,
-  getStates,
+  getStatesFor,
   listingCountsByCategoryCity,
   pageOutOfRange,
 } from "@/lib/queries";
@@ -137,6 +138,7 @@ export default async function DistrictPage({ params, searchParams }: Props) {
   const canonicalPath = placePath(cat.slug || category, city.slug || location, dist.slug || district);
   const { picks, toggles, filter: narrow } = narrowFromParams(sp, cat.fields);
   const filter: Record<string, unknown> = { categorySlug: category, citySlug: location, districtSlug: district, ...narrow };
+  const country = await chosenCountrySlug();
   const [seo, site, stars, feed, districts, paths, counts, heading, shell, hero, categories, states, cities, cardWidth] = await Promise.all([
     getSeoFor("district", category, "location"),
     getSite(),
@@ -149,8 +151,8 @@ export default async function DistrictPage({ params, searchParams }: Props) {
     readShellConfig(),
     getHomepageContent().then(heroBandFrom),
     getCategories(),
-    getStates(),
-    getCities(),
+    getStatesFor(country, [city.stateSlug, location]),
+    getCitiesFor(country, [location]),
     loadCardWidth(),
   ]);
   if (pageOutOfRange(rawPage, feed.pages)) notFound();

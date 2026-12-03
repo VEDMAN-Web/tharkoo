@@ -107,6 +107,18 @@ async function activeCityCounts(): Promise<Map<string, number>> {
   return new Map(groups.map((group) => [String(group._id), group.n]));
 }
 
+/** How many city links one country card shows on the /countries/ page. The country's own page lists them all. */
+export const COUNTRY_CARD_CITIES = 12;
+
+/** The cities a country card shows: the ones with the most live ads first (then in the given order), at most `max`. */
+export function topDirectoryCities(cities: readonly DirectoryCity[], max: number = COUNTRY_CARD_CITIES): DirectoryCity[] {
+  return cities
+    .map((city, index) => ({ city, index }))
+    .sort((a, b) => b.city.count - a.city.count || a.index - b.index)
+    .slice(0, Math.max(0, max))
+    .map((row) => row.city);
+}
+
 /** Every enabled country with its cities and live ad counts. Cached briefly. */
 export async function loadCountryDirectory(): Promise<DirectoryCountry[]> {
   await connectDb();

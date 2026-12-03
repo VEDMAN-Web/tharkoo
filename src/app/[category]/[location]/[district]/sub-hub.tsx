@@ -1,3 +1,4 @@
+import { chosenCountrySlug } from "@/server/locations/chosen-country";
 import { sampleNoteText } from "@/lib/seo/sample-note";
 import { notFound, permanentRedirect } from "next/navigation";
 import { pagedText, withPagination } from "@/lib/seo/pagination";
@@ -14,7 +15,7 @@ import { readShellConfig } from "@/server/site-links/shell-config";
 import { getPaths } from "@/server/urls/service";
 import { makeT } from "@/lib/ui/text";
 import { textOverrides } from "@/app/admin/ui-text/store";
-import { getCategories, getCategory, getCities, getCityBySlug, getDistricts, getHomepageContent, getSite, getStates } from "@/lib/queries";
+import { getCategories, getCategory, getCitiesFor, getCityBySlug, getDistricts, getHomepageContent, getSite, getStatesFor } from "@/lib/queries";
 import { fallbackLanding } from "@/lib/seo/landing";
 import { subcategoryCopy } from "@/server/seo/templates";
 import { withUrlSeo, urlHeading } from "@/lib/seo/override";
@@ -91,6 +92,7 @@ export async function SubHub({ params, page }: { params: SubHubParams; page: num
     permanentRedirect(placePath(catSlug, citySlug, hub.sub.slug));
   }
   const canonicalPath = placePath(catSlug, citySlug, hub.sub.slug);
+  const country = await chosenCountrySlug();
   const [site, feed, siblings, texts, heading, shell, hero, paths, categories, states, cities, districts, cardWidth] = await Promise.all([
     getSite(),
     subcategoryFeed({ categoryId: String(hub.cat._id), cityId: hub.cityId, subcategoryId: hub.sub.id, page }),
@@ -101,8 +103,8 @@ export async function SubHub({ params, page }: { params: SubHubParams; page: num
     getHomepageContent().then(heroBandFrom),
     getPaths(),
     getCategories(),
-    getStates(),
-    getCities(),
+    getStatesFor(country, [hub.city.stateSlug, citySlug]),
+    getCitiesFor(country, [citySlug]),
     getDistricts(hub.city.slug || params.location),
     loadCardWidth(),
   ]);

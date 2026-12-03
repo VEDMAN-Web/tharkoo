@@ -21,7 +21,8 @@ import { UiTextProvider } from "@/components/help/UiTextProvider";
 import { textOverrides } from "@/app/admin/ui-text/store";
 import { makeT, pickTexts } from "@/lib/ui/text";
 import { effectivePostingFee, readMoneySettings } from "@/server/billing/money-settings";
-import { getCategories, getCities, getSite } from "@/lib/queries";
+import { getCategories, getCitiesFor, getSite } from "@/lib/queries";
+import { chosenCountrySlug } from "@/server/locations/chosen-country";
 import { plain } from "@/lib/plain";
 import { kindFor } from "@/server/categories/kind";
 import { maskEmail } from "@/lib/ui/post-form";
@@ -74,7 +75,7 @@ export default async function PostInsertPage({
   const logo = siteLogos((await getSite()) as { logoUrl?: unknown; logoDarkUrl?: unknown }).light;
   if (screen !== "form") return <UiTextProvider texts={texts} shared={shared}><PostLogoProvider src={logo}><PostShell percent={null}><IdCheckFirst screen={screen} postPath={postAdPath(await getPaths())} t={makeT(texts, shared)} /></PostShell></PostLogoProvider></UiTextProvider>;
   // H7.5: the New design (five steps, live preview) only when the switch is on.
-  const [categoryRows, cityRows] = newDesign ? await Promise.all([getCategories(), getCities()]) : [[], []];
+  const [categoryRows, cityRows] = newDesign ? await Promise.all([getCategories(), getCitiesFor(await chosenCountrySlug(), [session.user.seller?.city])]) : [[], []];
   const categories = plain(
     categoryRows.map((row) => ({
       _id: String(row._id),

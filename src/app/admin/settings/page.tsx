@@ -6,6 +6,7 @@ import { can } from "@/lib/admin/perms";
 import { isAdminRole } from "@/lib/ui/site-content";
 import { CodeOnlyLoginSwitch } from "@/components/auth/CodeOnlyLoginSwitch";
 import { codeOnlyLoginEnabled } from "@/server/auth/code-only";
+import { readViewsSettings } from "@/server/analytics/views-settings";
 import { readAwayHours } from "@/server/availability/service";
 import { idCheckRequired } from "@/server/settings/id-check";
 import { readLogos } from "@/server/settings/logo";
@@ -17,6 +18,7 @@ import { newDesignOn } from "@/server/site-links/new-design";
 import { AwayHoursSetting } from "./AwayHoursSetting";
 import { GoogleAnalyticsSetting } from "./GoogleAnalyticsSetting";
 import { RtaLabelSwitch } from "./RtaLabelSwitch";
+import { ViewsClicksSetting } from "./ViewsClicksSetting";
 import { IdCheckSwitch } from "./IdCheckSwitch";
 import { LogoSettings } from "./LogoSettings";
 import { NewDesignSwitch } from "./NewDesignSwitch";
@@ -46,7 +48,7 @@ export default async function Page() {
   }
   const isSuperadmin = roles.includes("superadmin");
   const isAdmin = isAdminRole(roles);
-  const [data, codeOnly, idCheck, watermark, logos, away, newDesign, analyticsId, rtaLabel] = await Promise.all([
+  const [data, codeOnly, idCheck, watermark, logos, away, newDesign, analyticsId, rtaLabel, viewsSettings] = await Promise.all([
     readSettingsData(),
     isSuperadmin ? codeOnlyLoginEnabled() : Promise.resolve(false),
     isSuperadmin ? idCheckRequired() : Promise.resolve(false),
@@ -56,6 +58,7 @@ export default async function Page() {
     isSuperadmin ? newDesignOn() : Promise.resolve(false),
     isAdmin ? readGoogleAnalyticsId() : Promise.resolve(null),
     isAdmin ? readRtaLabel() : Promise.resolve(null),
+    isAdmin ? readViewsSettings() : Promise.resolve(null),
   ]);
   const signIn = isSuperadmin ? (
     <>
@@ -71,6 +74,7 @@ export default async function Page() {
       {away ? <AwayHoursSetting initial={away} /> : null}
       {analyticsId !== null ? <GoogleAnalyticsSetting initial={analyticsId} /> : null}
       {rtaLabel !== null ? <RtaLabelSwitch initial={rtaLabel} /> : null}
+      {viewsSettings ? <ViewsClicksSetting initial={{ on: viewsSettings.on, intervalMin: viewsSettings.intervalMin, startedAt: viewsSettings.startedAt }} /> : null}
     </>
   );
   return (

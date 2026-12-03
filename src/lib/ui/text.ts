@@ -202,6 +202,8 @@ export const TEXT_DEFAULTS = {
   "listing.empty.buttonCategory": "Post the first ad in {category}",
   "listing.empty.leadIndia": "No {category} ads in India yet. Here are ads close by.",
   "listing.empty.buttonIndia": "Post the first ad in India",
+  "listing.empty.leadCountry": "No {category} ads in {country} yet. Be the first to post here.",
+  "listing.empty.buttonCountry": "Post the first ad in {country}",
   "listing.fallback.nearby": "More ads near {place}",
   "listing.fallback.category": "{category} ads across India",
   "listing.fallback.latest": "Latest ads on Tharkoo",

@@ -42,7 +42,11 @@ export function HomeAds({
   const city = commonCity(shown);
   const title = titleTemplate.split("{city}").join(city ? prettyPlace(city) : defaultPlace);
   return (
-    <NewAdsGate enabledSlugs={countries.map((country) => country.slug)} postHref={postAdPath(paths)}>
+    <NewAdsGate
+      enabledSlugs={countries.map((country) => country.slug)}
+      postHref={postAdPath(paths)}
+      section={{ eyebrow, titleTemplate, listLabel, moreHref: applyPrefixes("/search/", paths), moreText, fallbackTitle, labels, firstRowCards: FIRST_ROW_CARDS }}
+    >
       {shown.length ? (
         <HomeAdsSection id="home-fresh" eyebrow={eyebrow} title={title} listLabel={listLabel} moreHref={applyPrefixes("/search/", paths)} moreText={moreText}>
           {shown.map((ad, position) => (

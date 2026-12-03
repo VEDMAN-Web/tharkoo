@@ -10,7 +10,8 @@ import { SESSION_COOKIE } from "@/server/auth/http";
 import { userFromToken } from "@/server/auth/service";
 import { readOwnPresence } from "@/server/availability/service";
 import { newDesignOn } from "@/server/site-links/new-design";
-import { getCities } from "@/lib/queries";
+import { getCitiesFor } from "@/lib/queries";
+import { chosenCountrySlug } from "@/server/locations/chosen-country";
 import { getPaths } from "@/server/urls/service";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +39,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   }
   const user = session.user;
   const summary = await loadPanelSummary((await cookies()).get(SESSION_COOKIE)?.value);
-  const [presence, cityRows] = await Promise.all([readOwnPresence(user.id), getCities()]);
+  const [presence, cityRows] = await Promise.all([readOwnPresence(user.id), getCitiesFor(await chosenCountrySlug(), [user.seller?.city])]);
   const cities = cityRows.map((row) => ({ id: row.id, name: row.name, slug: row.slug, stateSlug: row.stateSlug })).sort((a, b) => a.name.localeCompare(b.name));
   return (
     <UserPanelShell active="settings" summary={summary}>
