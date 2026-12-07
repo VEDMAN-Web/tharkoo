@@ -11,6 +11,15 @@ import { readPriceList } from "@/server/billing/price-list";
 
 export const revalidate = 300;
 
+/**
+ * No paths are built ahead; each one is drawn on its first visit and then kept (ISR, `revalidate` above). Without this,
+ * Next 16 renders a [param] route on every request and sends `private, no-store`, so `revalidate` did nothing.
+ * Safe here: the page reads no cookie, header or query string.
+ */
+export function generateStaticParams() {
+  return [];
+}
+
 const WORDS_PER_MINUTE = 200;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
