@@ -85,23 +85,93 @@ export function LegalView({
   );
 }
 
-/** H23.2: an article paragraph may link inside the site with [words](/path/). Only site paths become links; anything else stays text. */
-const LINK = /\[([^\]]{1,120})\]\((\/[a-z0-9\-/]*)\)/g;
+/**
+ * Markdown links [text](url) in a blog (or listing) paragraph. The url is only turned into a
+ * link when it is http(s) or a relative path (/path, ./, ../, #anchor). javascript:, data:,
+ * vbscript: and any other scheme are dropped, including odd case or whitespace. A dropped
+ * link is shown as escaped plain text (the [text](url) itself). React text nodes and
+ * attributes escape HTML, so typed markup cannot become a tag.
+ */
+const LINK = /\[([^\]]{1,300})\]\(([^)\n]{1,2048})\)/g;
+const WHITESPACE_AND_CONTROLS = /[\s\u0000-\u001f\u007f-\u009f\ufeff]+/g;
+
+/** The href to use, or "" when the url must not become a link. */
+export function safeMarkdownHref(raw: string | undefined): string {
+  if (!raw) return "";
+  const href = raw.trim();
+  if (!href || href.length > 2048 || href.includes("\\")) return "";
+  const compact = href.replace(WHITESPACE_AND_CONTROLS, "");
+  if (!compact) return "";
+  const slash = compact.search(/[/]/);
+  const colon = compact.indexOf(":");
+  const scheme = colon > 0 && (slash === -1 || colon < slash) ? compact.slice(0, colon).toLowerCase() : "";
+  if (scheme) {
+    if (scheme !== "http" && scheme !== "https") return "";
+    try {
+      const url = new URL(compact);
+      if (url.protocol !== "http:" && url.protocol !== "https:") return "";
+      url.username = "";
+      url.password = "";
+      return url.toString();
+    } catch {
+      return "";
+    }
+  }
+  if (href.startsWith("/") && !href.startsWith("//")) return href;
+  if (/^(#|\.\/|\.\.\/)/.test(href)) return href;
+  return "";
+}
 
 export function withLinks(paragraph: string): ReactNode[] {
   const out: ReactNode[] = [];
-  let last = 0;
-  for (const match of paragraph.matchAll(LINK)) {
-    const at = match.index ?? 0;
-    if (at > last) out.push(paragraph.slice(last, at));
+  let i = 0;
+  const pushLink = (at: number, text: string, href: string) => {
+    const external = href.startsWith("http://") || href.startsWith("https://");
     out.push(
-      <Link key={at} href={match[2]} prefetch={false}>
-        {match[1]}
-      </Link>,
+      external ? (
+        <a key={at} href={href} rel="noopener noreferrer" target="_blank">
+          {text}
+        </a>
+      ) : href.startsWith("/") ? (
+        <Link key={at} href={href} prefetch={false}>
+          {text}
+        </Link>
+      ) : (
+        <a key={at} href={href}>
+          {text}
+        </a>
+      ),
     );
-    last = at + match[0].length;
+  };
+  while (i < paragraph.length) {
+    const mid = paragraph.indexOf("](", i);
+    if (mid === -1) {
+      out.push(paragraph.slice(i));
+      break;
+    }
+    const open = paragraph.lastIndexOf("[", mid);
+    const close = paragraph.indexOf(")", mid + 2);
+    const text = open >= i ? paragraph.slice(open + 1, mid) : "";
+    const rawHref = close === -1 ? "" : paragraph.slice(mid + 2, close);
+    const usable =
+      open >= i &&
+      close !== -1 &&
+      text.length > 0 &&
+      text.length <= 300 &&
+      !text.includes("\n") &&
+      rawHref.length > 0 &&
+      rawHref.length <= 2048 &&
+      !rawHref.includes("\n");
+    if (!usable) {
+      out.push(paragraph.slice(i, mid + 2));
+      i = mid + 2;
+      continue;
+    }
+    if (open > i) out.push(paragraph.slice(i, open));
+    const href = safeMarkdownHref(rawHref);
+    if (href) pushLink(open, text, href);
+    else out.push(paragraph.slice(open, close + 1));
+    i = close + 1;
   }
-  if (last < paragraph.length) out.push(paragraph.slice(last));
   return out;
 }
-
