@@ -106,7 +106,7 @@ describe("promotion plans", () => {
     expect((await listProducts()).products.map((item) => item.code)).toContain("top");
   });
 
-  it("checks the form: name, price, hours (1 to 72), and keeps a fixed length for Flash", async () => {
+  it("checks the form: name, price, hours (1 to 168), and keeps a fixed length for Flash", async () => {
     const ids = await seed();
     const bad = async (patch: Record<string, unknown>, id = ids.bump) => expect(updatePlan(admin, { id, ...PLAN, ...patch })).rejects.toBeInstanceOf(ValidationError);
     await bad({ name: "  " });
@@ -116,7 +116,7 @@ describe("promotion plans", () => {
     await bad({ amount: 1.5 });
     await bad({ amount: 100_001 });
     await bad({ durationHours: 0 });
-    await bad({ durationHours: 73 });
+    await bad({ durationHours: 169 });
     await bad({ durationHours: 1.5 });
     await bad({ name: "<b>Bump</b>" });
     await bad({ shown: "yes" });
@@ -158,7 +158,7 @@ describe("promotion plans", () => {
 });
 
 describe("plans in hours (H7.168)", () => {
-  it("saves a plan in hours, keeps whole hours for buyers, and a plan lasts at most 72 hours (H11.1: it moves the ad's end when it runs past it)", async () => {
+  it("saves a plan in hours, keeps whole hours for buyers, and a plan lasts at most 168 hours (Dec 2026: TOP 5 days, Super Top 7 days; H11.1: it moves the ad's end when it runs past it)", async () => {
     const ids = await seed();
     await updatePlan(admin, { id: ids.bump, ...PLAN, durationHours: 36 });
     const saved = await PromotionProduct.findById(ids.bump).lean();
@@ -168,9 +168,9 @@ describe("plans in hours (H7.168)", () => {
     const product = (await listProducts()).products.find((item) => item.code === "bump");
     expect(product).toMatchObject({ durationHours: 36 });
     expect(product?.schedule.durationMs).toBe(36 * 3_600_000);
-    await expect(updatePlan(admin, { id: ids.bump, ...PLAN, durationHours: 73 })).rejects.toThrow(/1 to 72/);
-    await updatePlan(admin, { id: ids.bump, ...PLAN, durationHours: 72 });
-    expect(await PromotionProduct.findById(ids.bump).lean()).toMatchObject({ durationHours: 72, durationDays: 3 });
+    await expect(updatePlan(admin, { id: ids.bump, ...PLAN, durationHours: 169 })).rejects.toThrow(/1 to 168/);
+    await updatePlan(admin, { id: ids.bump, ...PLAN, durationHours: 168 });
+    expect(await PromotionProduct.findById(ids.bump).lean()).toMatchObject({ durationHours: 168, durationDays: 7 });
   });
 
   it("TOP is set in hours too, with no 1, 3 or 7 days, and boosts in proportion", async () => {
@@ -185,7 +185,7 @@ describe("plans in hours (H7.168)", () => {
   it("a plan saved in days before this change shows its real length in hours and is flagged when it is longer than an ad", async () => {
     await seed();
     const old = (await readPricesData()).plans.find((plan) => plan.code === "top");
-    expect(old).toMatchObject({ hours: 168, lasts: "168 hours", tooLong: true, notOffered: false });
+    expect(old).toMatchObject({ hours: 168, lasts: "7 days", tooLong: false, notOffered: false });
     expect((await readPricesData()).plans.find((plan) => plan.code === "bump")).toMatchObject({ notOffered: false });
     await PromotionProduct.create({ code: "free", name: "Free", description: "A standard listing with no promotion charge.", amount: 0, currency: "INR", durationDays: 1 });
     expect((await readPricesData()).plans.find((plan) => plan.code === "free")).toMatchObject({ notOffered: true, tooLong: false, lasts: "Not offered" });

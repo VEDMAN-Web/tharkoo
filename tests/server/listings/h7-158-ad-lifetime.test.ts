@@ -37,17 +37,17 @@ async function ad(title: string, endsInHours: number | null) {
   return String(doc._id);
 }
 
-describe("ads live 48 hours (H7.158)", () => {
-  it("the length is the code constant, 48 hours", async () => {
-    expect(DEFAULT_AD_LIFETIME_HOURS).toBe(48);
-    expect(await adLifetimeMs()).toBe(48 * HOUR);
+describe("ads live 3 days (Dec 2026 rule; was 48 hours, H7.158)", () => {
+  it("the length is the code constant, 72 hours (3 days)", async () => {
+    expect(DEFAULT_AD_LIFETIME_HOURS).toBe(72);
+    expect(await adLifetimeMs()).toBe(72 * HOUR);
   });
 
   it("a stored 72 (the old schema default) or any other stored value is ignored", async () => {
     await Site.collection.insertOne({ key: "default", adLifetimeHours: 72, tags: [] });
-    expect(await adLifetimeMs()).toBe(48 * HOUR);
+    expect(await adLifetimeMs()).toBe(72 * HOUR);
     await Site.collection.updateOne({ key: "default" }, { $set: { adLifetimeHours: 6 } });
-    expect(await adLifetimeMs()).toBe(48 * HOUR);
+    expect(await adLifetimeMs()).toBe(72 * HOUR);
   });
 
   it("a new site record does not save 72 any more", async () => {
@@ -55,9 +55,9 @@ describe("ads live 48 hours (H7.158)", () => {
     expect(((await Site.findOne({ key: "default" }).lean()) as { adLifetimeHours?: number }).adLifetimeHours).toBeUndefined();
   });
 
-  it("every visitor-facing word says 48 hours", () => {
-    expect(TEXT_DEFAULTS["home.utility.ticker2"]).toBe("Fresh ads, live for 48 hours");
-    expect(defaultShellConfig().home.trust.map((pill) => pill.label)).toContain("Ads live for 48 hours");
+  it("every visitor-facing word says 3 days", () => {
+    expect(TEXT_DEFAULTS["home.utility.ticker2"]).toBe("Fresh ads, live for 3 days");
+    expect(defaultShellConfig().home.trust.map((pill) => pill.label)).toContain("Ads live for 3 days");
   });
 });
 

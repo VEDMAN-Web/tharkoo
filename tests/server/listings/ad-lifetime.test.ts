@@ -44,13 +44,13 @@ async function ownedAd(ownerId: mongoose.Types.ObjectId, expiresAt: Date, status
 }
 
 describe("ad lifetime setting", () => {
-  it("defaults to 48 hours and clamps the admin value to 1 to 720 hours", () => {
-    expect(DEFAULT_AD_LIFETIME_HOURS).toBe(48);
+  it("defaults to 72 hours (3 days) and clamps the admin value to 1 to 720 hours", () => {
+    expect(DEFAULT_AD_LIFETIME_HOURS).toBe(72);
     expect(lifetimeMs(72)).toBe(72 * HOUR);
     expect(clampLifetimeHours(0)).toBe(1);
     expect(clampLifetimeHours(9999)).toBe(720);
-    expect(clampLifetimeHours("nonsense")).toBe(48);
-    expect(clampLifetimeHours(undefined)).toBe(48);
+    expect(clampLifetimeHours("nonsense")).toBe(72);
+    expect(clampLifetimeHours(undefined)).toBe(72);
   });
 });
 
@@ -75,14 +75,14 @@ describe("expiry is exact: an ad is live until its expiry and gone at it", () =>
   });
 });
 
-describe("renewal uses the 48 hour lifetime", () => {
+describe("renewal uses the 72 hour (3 day) lifetime", () => {
   it("adds the lifetime to the current expiry", async () => {
     const owner = new mongoose.Types.ObjectId();
     const expiresAt = new Date(Date.now() + 10 * HOUR);
     const id = await ownedAd(owner, expiresAt);
     const renewed = await renewListing(id, String(owner), req);
     const next = new Date(renewed.expiresAt ?? 0).getTime();
-    expect(Math.abs(next - (expiresAt.getTime() + 48 * HOUR))).toBeLessThan(2000);
+    expect(Math.abs(next - (expiresAt.getTime() + 72 * HOUR))).toBeLessThan(2000);
   });
 
   it("an expired ad renews from now", async () => {

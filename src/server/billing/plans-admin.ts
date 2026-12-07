@@ -4,7 +4,7 @@ import { refreshPublicCache } from "@/lib/cache";
 import type { AdminCtx } from "@/server/admin/context";
 import { adminWrite } from "@/server/admin/write";
 import { fieldLabel } from "@/lib/admin/history-words";
-import { MAX_PLAN_HOURS } from "@/lib/ads/lifetime-rules";
+import { durationText, MAX_PLAN_HOURS } from "@/lib/ads/lifetime-rules";
 import { orderPlans, promotionRule } from "@/server/billing/catalog";
 import { SITE_KEY, readMoneySettings, readPlanOrder, type MoneySettings } from "@/server/billing/money-settings";
 import { ConflictError, NotFoundError, ValidationError } from "@/server/http";
@@ -76,8 +76,7 @@ export function hoursOf(code: string, durationDays: number, durationHours?: numb
 }
 
 export function lastsText(code: string, durationDays: number, durationHours?: number | null): string {
-  const hours = hoursOf(code, durationDays, durationHours);
-  return `${hours} ${hours === 1 ? "hour" : "hours"}`;
+  return durationText(hoursOf(code, durationDays, durationHours));
 }
 
 function rowOf(doc: ProductDoc): PlanRow {

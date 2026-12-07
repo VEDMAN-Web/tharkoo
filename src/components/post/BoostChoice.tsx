@@ -5,6 +5,7 @@ import { useT } from "@/components/help/UiTextProvider";
 import { PlanChoice } from "@/components/promote/PlanChoice";
 import { api } from "@/lib/ui/api";
 import "@/components/promote/promote.css";
+import { durationText } from "@/lib/ads/lifetime-rules";
 
 export type BoostPlan = { id: string; code: string; name: string; description: string; amount: number; durationHours?: number };
 export type BoostChoiceValue = { plan: BoostPlan | null; balance: number | null };
@@ -81,7 +82,7 @@ export function BoostChoice({ onChange }: { onChange: (value: BoostChoiceValue) 
             name={item.name}
             price={credits(item.amount)}
             text={item.description}
-            extra={item.durationHours ? t("post.v2.rev.hours", { hours: item.durationHours }) : undefined}
+            extra={item.durationHours ? t("post.v2.rev.hours", { hours: durationText(item.durationHours) }) : undefined}
             tip={`${item.description} ${t("post.boost.costs", { count: item.amount })}`}
             selected={picked === item.id}
             onSelect={() => setPicked(item.id)}

@@ -132,7 +132,7 @@ export function defaultShellConfig(): ShellConfig {
         { label: "Chat online now", tone: "green" },
         { label: "Video call and verify", tone: "violet" },
         { label: "Photo verified badges", tone: "sky" },
-        { label: "Ads live for 48 hours", tone: "pink" },
+        { label: "Ads live for 3 days", tone: "pink" },
       ],
       steps: [
         { title: "Post your ad", text: "Add photos and videos, pick a category and city." },
