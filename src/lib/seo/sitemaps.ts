@@ -1,4 +1,4 @@
-import type { Types } from "mongoose";
+import { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { getBlogPosts, getCategories, getCities, getHelpArticles, getStates } from "@/lib/queries";
 import { siteUrl } from "@/lib/utils";
@@ -50,6 +50,11 @@ export async function adSitemapPages(): Promise<number> {
   const count = await Listing.countDocuments(await indexableAdFilter());
   return Math.min(AD_PAGES_MAX, Math.max(1, Math.ceil(count / AD_PAGE_SIZE)));
 }
+
+/** The order the old full read came back in (it ran on the type/enabled/order index, ties in insert order): same-slug places keep the same date, and districts the same order. No hint: a missing index must not break the file. */
+const PLACE_ORDER = { type: 1, enabled: 1, order: 1, _id: 1 } as const;
+type PlaceDateRow = { slug?: string; type: string; updatedAt?: Date };
+type DistrictRow = PlaceDateRow & { _id?: unknown; parentId?: unknown; enabled?: boolean };
 
 /** H17.2: lastmod is the record's real date. A page with no real date has none: it is left out, never made up. */
 export interface SitemapEntry {
@@ -125,7 +130,7 @@ export async function shardEntries(shard: SitemapShard, page = 1): Promise<Sitem
     // H18.2 (21 Nov 2026): only listing pages with at least one REAL live ad are in the sitemap (sample ads do not count),
     // matching the page's own robots tag. The Indexing rules switches still leave a page out. Category pages stay listed.
     const notSample = await notSampleClause();
-    const [categories, cities, states, counted, districtDocs, categoryDocs] = await Promise.all([
+    const [categories, cities, states, counted, categoryDocs] = await Promise.all([
       getCategories(),
       getCities(),
       getStates().catch(() => []),
@@ -143,10 +148,8 @@ export async function shardEntries(shard: SitemapShard, page = 1): Promise<Sitem
           },
         },
       ]),
-      Location.find({ type: { $in: ["state", "city", "district"] } }).select("slug type parentId enabled updatedAt").lean<{ slug?: string; type: string; parentId?: unknown; enabled?: boolean; updatedAt?: Date }[]>(),
       Category.find().select("slug updatedAt").lean<{ slug?: string; updatedAt?: Date }[]>(),
     ]);
-    const placeDate = new Map(districtDocs.filter((row) => row.slug).map((row) => [`${row.type}:${row.slug}`, row.updatedAt]));
     const categoryDate = new Map(categoryDocs.filter((row) => row.slug).map((row) => [row.slug as string, row.updatedAt]));
     const indexing = await getIndexing();
     const cats = categories.filter((cat) => cat.slug && isCategoryOn(indexing, cat.slug));
@@ -163,6 +166,21 @@ export async function shardEntries(shard: SitemapShard, page = 1): Promise<Sitem
       realCity.add(row._id.cityId);
       realDistrict.add(`${row._id.categoryId}|${row._id.cityId}|${row._id.districtId}`);
     }
+    // Only the places these files can list are read (it used to read all ~35 000 places on every request, tens of seconds on prod):
+    // the states and cities by slug (their dates are looked up by slug), and the districts that have a real live ad.
+    const realStateIds = new Set([...realState].map((key) => key.split("|")[1]));
+    const stateSlugs = shard === "cities" ? states.filter((state) => state.slug && realStateIds.has(String((state as { id?: unknown; _id?: unknown }).id ?? (state as { _id?: unknown })._id))).map((state) => state.slug as string) : [];
+    const citySlugs = shard === "cities" ? onCities.filter((city) => realCity.has(String(city.id)) || isTopCity(city.slug)).map((city) => city.slug as string) : [];
+    const districtIds = shard === "districts" ? [...new Set(counted.map((row) => row._id.districtId))].filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id)) : [];
+    const [placeDocs, districtDocs] = await Promise.all([
+      stateSlugs.length || citySlugs.length
+        ? Location.find({ $or: [{ type: "state", slug: { $in: stateSlugs } }, { type: "city", slug: { $in: citySlugs } }] }).select("slug type updatedAt").sort(PLACE_ORDER).lean<PlaceDateRow[]>()
+        : Promise.resolve([] as PlaceDateRow[]),
+      districtIds.length
+        ? Location.find({ _id: { $in: districtIds }, type: "district" }).select("slug type parentId enabled updatedAt").sort(PLACE_ORDER).lean<DistrictRow[]>()
+        : Promise.resolve([] as DistrictRow[]),
+    ]);
+    const placeDate = new Map(placeDocs.filter((row) => row.slug).map((row) => [`${row.type}:${row.slug}`, row.updatedAt]));
     const urls: SitemapEntry[] = [];
     if (shard === "categories") {
       for (const cat of cats) urls.push({ loc: loc(categoryPath(cat.slug!)), lastmod: stamp(categoryDate.get(cat.slug!)) });
