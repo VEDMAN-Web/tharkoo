@@ -99,6 +99,6 @@ export async function savePopularCountries(ctx: AdminCtx, slugs: string[] | null
       return { after: { popular: after.slice(0, 300) }, result: null, summary: wanted === null ? "Put every country that is on under Popular" : `Set ${wanted.size} countries under Popular` };
     },
   });
-  await refreshPublicCache();
+  await refreshPublicCache(undefined, { locations: true });
   return { popular: wanted === null ? rows.length : wanted.size };
 }

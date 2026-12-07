@@ -29,7 +29,7 @@ const handler: UndoHandler = {
     await connectDb();
     const ids = event.take<string[]>("ids").map((id) => new Types.ObjectId(id));
     const removed = await Location.deleteMany({ _id: { $in: ids } });
-    await refreshPublicCache();
+    await refreshPublicCache(undefined, { locations: true });
     const count = removed.deletedCount ?? 0;
     return { after: { removed: count }, summary: `Undid the import: ${count.toLocaleString("en-IN")} ${count === 1 ? "place was" : "places were"} removed` };
   },

@@ -1,5 +1,5 @@
 import { Types } from "mongoose";
-import { cached } from "@/lib/cache";
+import { cachedLocationRows } from "@/server/locations/rows-cache";
 import { connectDb } from "@/lib/db";
 import { safeSearch } from "@/lib/sanitize";
 import { Location, type LocationDoc, type LocationLevel } from "@/server/models";
@@ -39,21 +39,20 @@ export interface PublicLocation {
 /** Only the fields the rows are used for. The long text fields (intro, landing, FAQs) are not read: with tens of thousands of places they cost memory on every refresh. `countryCode` is read by the country pages. */
 const ROW_FIELDS = "type slug name parentId enabled order oldSlugs countryCode popular";
 
+/**
+ * Every place row. Kept for hours in memory with a disk copy, and cleared by any Location write (see ./rows-cache.ts):
+ * the full load takes tens of seconds on prod, so it must not run on a visitor's request every 30 s as it used to.
+ */
 export async function loadLocations(): Promise<LocationRow[]> {
-  return cached(
-    "locations:rows",
-    30_000,
-    async () => {
-      await connectDb();
-      const rows = await Location.find().select(ROW_FIELDS).lean();
-      return rows as LocationRow[];
-    },
-    ["locations"],
-  );
+  return cachedLocationRows<LocationRow & Record<string, unknown>>(async () => {
+    await connectDb();
+    const rows = await Location.find().select(ROW_FIELDS).lean();
+    return rows as unknown as (LocationRow & Record<string, unknown>)[];
+  });
 }
 
 /**
- * Lookups built once per loaded list (the list is cached for 30 s, so this runs once per refresh, not once per request).
+ * Lookups built once per loaded list (the list is cached for hours, so this runs once per refresh, not once per request).
  * Without them every call walked all rows: with 30 000+ places one visitor opening the city list cost tens of milliseconds of CPU.
  */
 interface RowIndex {

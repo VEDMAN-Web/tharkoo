@@ -1,6 +1,7 @@
 import { Schema, type Types } from "mongoose";
 import { collectionName, modelName } from "@/server/models/names";
 import { registerModel } from "@/server/models/register";
+import { notifyTagsInvalidated } from "@/lib/cache-tags";
 
 export interface FaqDoc {
   q?: string;
@@ -234,6 +235,19 @@ const locationSchema = new Schema<LocationDoc>(
 locationSchema.index({ parentId: 1, type: 1, slug: 1 }, { unique: true });
 locationSchema.index({ type: 1, enabled: 1, order: 1 });
 locationSchema.index({ oldSlugs: 1 });
+
+/**
+ * The place list is cached for hours (src/server/locations/rows-cache.ts), so every write through Mongoose clears it at once.
+ * Raw driver writes (Location.collection.*) skip these hooks and must clear the "locations" tag themselves
+ * (refreshPublicCache(caller, { locations: true }) does).
+ */
+const forgetPlaces = () => notifyTagsInvalidated(["locations"]);
+const LOCATION_QUERY_WRITES = ["updateOne", "updateMany", "deleteOne", "deleteMany", "findOneAndUpdate", "findOneAndDelete", "findOneAndReplace", "replaceOne"] as const;
+for (const op of LOCATION_QUERY_WRITES) locationSchema.post(op, { query: true, document: false }, forgetPlaces);
+locationSchema.post("save", forgetPlaces);
+locationSchema.post("deleteOne", { document: true, query: false }, forgetPlaces);
+locationSchema.post("insertMany", forgetPlaces);
+locationSchema.post("bulkWrite", forgetPlaces);
 
 export interface CategoryKindDoc {
   _id?: Types.ObjectId;

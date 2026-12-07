@@ -21,7 +21,8 @@ import { clearMemoryMongo, connectMemoryMongo, disconnectMemoryMongo } from "../
  * Next was asked to expire the public tags and the layout, and that a failure is reported once with the caller's name instead of being swallowed.
  */
 
-const PUBLIC_TAGS = ["site", "categories", "locations", "feed", "listings", "counts"];
+// Perf A (7 Dec 2026): "locations" is expired only by Location writes (see the last test), not by every admin save.
+const PUBLIC_TAGS = ["site", "categories", "feed", "listings", "counts"];
 const tagsAsked = () => revalidateTag.mock.calls.map((call) => call[0] as string);
 const layoutAsked = () => revalidatePath.mock.calls.some((call) => call[0] === "/" && call[1] === "layout");
 
@@ -82,6 +83,14 @@ describe("each kind of caller reaches the public site", () => {
     await setMoneySettings({ actorId: "000000000000000000000001", roles: ["admin"], values: { creditPriceInr: 11 }, requestId: "r1" });
     expect(tagsAsked()).toEqual(expect.arrayContaining(PUBLIC_TAGS));
     expect(layoutAsked()).toBe(true);
+  });
+
+  it("an ordinary save leaves the place list alone; a Location save expires it", async () => {
+    await refreshPublicCache("test");
+    expect(tagsAsked()).not.toContain("locations");
+    revalidateTag.mockClear();
+    await refreshPublicCache("test", { locations: true });
+    expect(tagsAsked()).toEqual(expect.arrayContaining([...PUBLIC_TAGS, "locations"]));
   });
 
   it("categories: createCategory", async () => {

@@ -93,7 +93,7 @@ export async function createPlace(actor: Actor, input: PlaceInput) {
     countryCode: type === "country" ? code : undefined,
   });
   await record(actor, "location.create", String(doc._id), null, { type, slug: parsed.slug, name }, { type, name });
-  await refreshPublicCache();
+  await refreshPublicCache(undefined, { locations: true });
   return { id: String(doc._id) };
 }
 
@@ -119,7 +119,7 @@ export async function updatePlace(actor: Actor, id: string, input: PlaceInput) {
     enabled: after?.enabled,
     countryCode: after?.countryCode,
   }, { type: doc.type, name: after?.name ?? doc.name });
-  await refreshPublicCache();
+  await refreshPublicCache(undefined, { locations: true });
   return { ok: true as const };
 }
 
@@ -139,7 +139,7 @@ export async function deletePlace(actor: Actor, id: string) {
   }
   await Location.deleteOne({ _id: doc._id });
   await record(actor, "location.delete", id, { type: doc.type, slug: doc.slug, name: doc.name }, null, { type: doc.type, name: doc.name });
-  await refreshPublicCache();
+  await refreshPublicCache(undefined, { locations: true });
   return { ok: true as const };
 }
 

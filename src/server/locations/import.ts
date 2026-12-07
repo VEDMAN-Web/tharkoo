@@ -213,7 +213,7 @@ export async function runImport(ctx: AdminCtx, source: ImportSource): Promise<Im
     before: async () => ({ kind: preview.kind, rowsInFile: preview.total }),
     apply: async () => {
       await insertAll(fresh);
-      await refreshPublicCache();
+      await refreshPublicCache(undefined, { locations: true });
       return {
         after: { kind: preview.kind, added: fresh.length, alreadyThere: preview.existing, skipped: preview.problems },
         result: { added: fresh.length },

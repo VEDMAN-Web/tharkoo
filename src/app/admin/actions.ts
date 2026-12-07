@@ -100,6 +100,6 @@ export async function adminMutate(input: {
       return { after: null, result: null, summary: `Deleted a ${input.model} record` };
     },
   });
-  await refreshPublicCache();
+  await refreshPublicCache(undefined, { locations: input.model === "Location" });
   return { ok: true, item: written.result, eventId: written.eventId, undoUntil: written.undoUntil };
 }

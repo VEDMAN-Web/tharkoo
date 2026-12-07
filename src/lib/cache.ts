@@ -1,3 +1,5 @@
+import { notifyTagsInvalidated, onTagInvalidated } from "@/lib/cache-tags";
+
 /** `exp`: fresh until. `stale`: still served (while a refresh runs in the background) until. */
 type Entry = { exp: number; stale: number; value: unknown; tags: string[] };
 
@@ -11,7 +13,13 @@ export const STALE_LIMIT_MS = 10 * 60_000;
 const shared = globalThis as typeof globalThis & { __tkCacheStore?: Map<string, Entry>; __tkCacheInflight?: Map<string, Promise<unknown>> };
 const store = (shared.__tkCacheStore ??= new Map<string, Entry>());
 const inflight = (shared.__tkCacheInflight ??= new Map<string, Promise<unknown>>());
-const PUBLIC_TAGS = ["site", "categories", "locations", "feed", "listings", "counts"];
+/**
+ * The tags every admin save expires. "locations" is not one of them: the place list is slow to load and only changes when a
+ * Location is written, so it is cleared by Location writes alone (refreshPublicCache(caller, { locations: true }), the Location
+ * model hooks, or invalidateTags(["locations"])).
+ */
+const PUBLIC_TAGS = ["site", "categories", "feed", "listings", "counts"];
+const LOCATION_TAGS = ["locations"];
 
 /** H17.2: 20 was too few for a site with hundreds of category and city pages: each page's feed has its own key and was pushed out by the next page. */
 const MAX_ENTRIES = 120;
@@ -78,13 +86,21 @@ export async function cached<T>(
 }
 
 /** Drop every cached entry that carries one of these tags. */
-export function invalidateTags(tags: string[]): void {
-  if (tags.length === 0) return;
+function dropFromStore(tags: readonly string[]) {
   const drop = new Set(tags);
   for (const [key, entry] of store) {
     if (entry.tags.some((tag) => drop.has(tag))) store.delete(key);
   }
 }
+
+export function invalidateTags(tags: string[]): void {
+  if (tags.length === 0) return;
+  dropFromStore(tags);
+  notifyTagsInvalidated(tags);
+}
+
+// A Location write (model hook) only notifies "locations": the lists built from the places are dropped here too.
+onTagInvalidated("locations", () => dropFromStore(LOCATION_TAGS));
 
 const loggedPurgeFailures = new Set<string>();
 /** What failed to purge, once per caller. Unit tests read this instead of the console. */
@@ -135,7 +151,8 @@ export async function purgeNext(target: PurgeTarget): Promise<boolean> {
 }
 
 /** Forget public catalogue caches and ask Next to refresh ISR entries. */
-export async function refreshPublicCache(caller?: string) {
-  invalidateTags(PUBLIC_TAGS);
-  await purgeNext({ tags: PUBLIC_TAGS, paths: [["/", "layout"]], caller });
+export async function refreshPublicCache(caller?: string, options: { locations?: boolean } = {}) {
+  const tags = options.locations ? [...PUBLIC_TAGS, ...LOCATION_TAGS] : PUBLIC_TAGS;
+  invalidateTags(tags);
+  await purgeNext({ tags, paths: [["/", "layout"]], caller });
 }

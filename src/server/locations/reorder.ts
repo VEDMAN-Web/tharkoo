@@ -43,6 +43,6 @@ export async function reorderPlaces(ctx: AdminCtx, ids: string[]): Promise<{ mov
       return { after: { orders: Object.fromEntries(changed.slice(0, 50).map((row) => [row.id, row.index])) }, result: null, summary: `Changed the order of ${label}` };
     },
   });
-  await refreshPublicCache();
+  await refreshPublicCache(undefined, { locations: true });
   return { moved: changed.length };
 }

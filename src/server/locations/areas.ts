@@ -56,7 +56,7 @@ export async function createArea(ctx: AdminCtx, input: { parentId: string; name:
       return { after: { type, slug: parsed.slug, name }, result: { id: String(created._id) }, summary: `Added the ${type} ${name} to ${parent.name}` };
     },
   });
-  await refreshPublicCache();
+  await refreshPublicCache(undefined, { locations: true });
   return { id: written.result.id, eventId: written.eventId };
 }
 
@@ -90,7 +90,7 @@ export async function updateArea(ctx: AdminCtx, id: string, input: { name?: stri
       };
     },
   });
-  await refreshPublicCache();
+  await refreshPublicCache(undefined, { locations: true });
   return { eventId: written.eventId, name: written.result.name };
 }
 
@@ -112,6 +112,6 @@ export async function removeArea(ctx: AdminCtx, id: string): Promise<{ name: str
       return { after: null, result: null, summary: `Removed the ${String(existing.type)} ${label}` };
     },
   });
-  await refreshPublicCache();
+  await refreshPublicCache(undefined, { locations: true });
   return { name: label };
 }
