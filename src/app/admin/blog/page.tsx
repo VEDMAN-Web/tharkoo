@@ -10,7 +10,7 @@ export default function Page() {
         Blog posts. For a cover picture, add three fields to the post: cover (an https image address), coverAlt (what the picture shows) and coverFocus
         (the part to keep when it is cropped, for example 60% 40%). With no cover the post keeps the pink band.
       </p>
-      <CollectionEditor model="BlogPost" title="Blog editor" />
+      <CollectionEditor model="BlogPost" title="Blog editor" createTemplate={{ title: "New post", body: "", status: "draft" }} />
     </AdminShell>
   );
 }

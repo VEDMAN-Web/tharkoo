@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import type { Model as MongooseModel } from "mongoose";
 import { refreshPublicCache } from "@/lib/cache";
 import { getStaffFromHeaders, isStaff } from "@/lib/admin-auth";
@@ -44,6 +45,19 @@ async function modelOrThrow(identity: Awaited<ReturnType<typeof staffOrThrow>>, 
   }
 }
 
+/**
+ * Models with a unique `slug` index (BlogPost, Page, HelpArticle) refuse a second record with no slug
+ * (Mongo stores it as null) or with the template's fixed slug. "New" therefore gets a unique draft slug,
+ * which the editor renames on save.
+ */
+async function uniqueDraftSlug(Model: MongooseModel<Record<string, unknown>>, data: Record<string, unknown>) {
+  if (!Model.schema.path("slug")) return;
+  const wanted = typeof data.slug === "string" ? data.slug.trim() : "";
+  if (wanted && !(await Model.exists({ slug: wanted }))) return;
+  const base = wanted || "draft";
+  data.slug = `${base}-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`;
+}
+
 export async function adminList(model: string, limit = 200) {
   const identity = await staffOrThrow();
   const modelName = model as ModelName;
@@ -68,6 +82,7 @@ export async function adminMutate(input: {
   if (input.op !== "create" && !input.id) throw new Error("id required");
   const Model = MODEL_MAP[modelName] as unknown as MongooseModel<Record<string, unknown>>;
   const data = input.data ? sanitizeRecord(input.data) : {};
+  if (input.op === "create") await uniqueDraftSlug(Model, data);
   const keys = Object.keys(data);
   const ctx = await adminContext();
   const id = input.id ?? "";
