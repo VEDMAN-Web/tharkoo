@@ -5,6 +5,7 @@ export function costAnswer(t: ReturnType<typeof makeT>, money: { paidPostingOn: 
   if (!money.paidPostingOn || money.postingFeeCredits <= 0) return t("howitworks.cost.free");
   const credits = `${money.postingFeeCredits} ${money.postingFeeCredits === 1 ? "credit" : "credits"}`;
   const rupees = `₹${(money.postingFeeCredits * money.creditPriceInr).toLocaleString("en-IN")}`;
+  if (money.freeAdsPerAccount === 1) return t("howitworks.cost.oneFreeThenFee", { credits, rupees });
   if (money.freeAdsPerAccount > 0) return t("howitworks.cost.freeThenFee", { free: money.freeAdsPerAccount, credits, rupees });
   return t("howitworks.cost.fee", { credits, rupees });
 }

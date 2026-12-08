@@ -6,7 +6,7 @@
 import { PRIVACY_EFFECTIVE, TERMS_EFFECTIVE } from "@/content/legal-text";
 
 /** H17.9: the one message about the price of posting. Every default that talks about it uses this text; the admin can change each key on Site text. */
-export const FIRST_ADS_FREE = "Your first 3 ads are free.";
+export const FIRST_ADS_FREE = "Your first ad is free.";
 
 export const TEXT_DEFAULTS = {
   // Home
@@ -620,6 +620,7 @@ export const TEXT_DEFAULTS = {
   "scam.contact": "Need help right now? Contact support and include the link to the ad.",
   // H12.4: the How it works answer to "What does it cost to post?" follows the live posting rule.
   "howitworks.cost.free": `${FIRST_ADS_FREE} Chatting and calling the advertiser are free. Video calls and boosts use credits.`,
+  "howitworks.cost.oneFreeThenFee": "Your first ad is free. After that each ad costs {credits} ({rupees}), shown before you publish. Video calls and boosts use credits.",
   "howitworks.cost.freeThenFee": "Your first {free} ads are free. After that each ad costs {credits} ({rupees}), shown before you publish. Video calls and boosts use credits.",
   "howitworks.cost.fee": "Each ad costs {credits} ({rupees}), shown before you publish. Chatting and calling are free. Video calls and boosts use credits.",
   "post.pay.fee": "Ad posting fee",
