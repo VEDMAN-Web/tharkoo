@@ -2,12 +2,13 @@ import { ArrowUp, Crown, Megaphone } from "lucide-react";
 import { afterFreeTitle, freeAdsTitle, rupeesOf, rupeeText, type PriceListData } from "@/lib/price-list";
 import { makeT } from "@/lib/ui/text";
 import "./price-card.css";
+import { durationText } from "@/lib/ads/lifetime-rules";
 
 const t = makeT();
 const MAX_DOTS = 10;
 
 const credits = (count: number) => `${count.toLocaleString("en-IN")} ${count === 1 ? "credit" : "credits"}`;
-const hoursText = (hours: number) => `${hours} ${hours === 1 ? "hour" : "hours"}`;
+const hoursText = durationText;
 
 function Amount({ rupees, credits: count }: { rupees: number; credits: number }) {
   return (

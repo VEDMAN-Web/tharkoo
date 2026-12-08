@@ -6,7 +6,7 @@
 import { PRIVACY_EFFECTIVE, TERMS_EFFECTIVE } from "@/content/legal-text";
 
 /** H17.9: the one message about the price of posting. Every default that talks about it uses this text; the admin can change each key on Site text. */
-export const FIRST_ADS_FREE = "Your first 3 ads are free.";
+export const FIRST_ADS_FREE = "Your first ad is free.";
 
 export const TEXT_DEFAULTS = {
   // Home
@@ -16,7 +16,7 @@ export const TEXT_DEFAULTS = {
   "home.utility.verified": "Photo verified badges",
   "home.utility.private": "Private & safe",
   "home.utility.ticker1": "Chat with advertisers for free",
-  "home.utility.ticker2": "Fresh ads, live for 48 hours",
+  "home.utility.ticker2": "Fresh ads, live for 3 days",
   "home.utility.ticker3": "Post your ad in 2 minutes",
   "home.utility.phone": "",
   "home.banner.sub": `${FIRST_ADS_FREE} Chat with advertisers online and verify on a video call.`,
@@ -620,6 +620,7 @@ export const TEXT_DEFAULTS = {
   "scam.contact": "Need help right now? Contact support and include the link to the ad.",
   // H12.4: the How it works answer to "What does it cost to post?" follows the live posting rule.
   "howitworks.cost.free": `${FIRST_ADS_FREE} Chatting and calling the advertiser are free. Video calls and boosts use credits.`,
+  "howitworks.cost.oneFreeThenFee": "Your first ad is free. After that each ad costs {credits} ({rupees}), shown before you publish. Video calls and boosts use credits.",
   "howitworks.cost.freeThenFee": "Your first {free} ads are free. After that each ad costs {credits} ({rupees}), shown before you publish. Video calls and boosts use credits.",
   "howitworks.cost.fee": "Each ad costs {credits} ({rupees}), shown before you publish. Chatting and calling are free. Video calls and boosts use credits.",
   "post.pay.fee": "Ad posting fee",
@@ -1073,7 +1074,7 @@ export const TEXT_DEFAULTS = {
   "post.v2.rev.title": "Review and publish",
   "post.v2.rev.lead": "Check everything once. Your ad goes live as soon as you publish.",
   "post.v2.rev.options": "How should your ad show?",
-  "post.v2.rev.hours": "{hours} hours",
+  "post.v2.rev.hours": "{hours}",
   "post.v2.rev.balance": "Balance {balance} ad credits",
   "post.v2.rev.after": "after publishing {after}",
   "post.v2.rev.lowTitle": "Not enough credits for {plan}.",
@@ -1119,8 +1120,8 @@ export const TEXT_DEFAULTS = {
   "post.v2.rev.publishWith": "Publish with {plan} \u00b7 {count} credits",
   "post.v2.rev.buyContinue": "Buy credits to continue",
   "post.v2.rev.listTitle": "How it looks in the list",
-  "post.v2.rev.capSuper": "Super Top: your ad is the first, biggest card people see in this list, for {hours} hours.",
-  "post.v2.rev.capTop": "TOP: your ad sits in the TOP row, above every free ad, for {hours} hours.",
+  "post.v2.rev.capSuper": "Super Top: your ad is the first, biggest card people see in this list, for {hours}.",
+  "post.v2.rev.capTop": "TOP: your ad sits in the TOP row, above every free ad, for {hours}.",
   "post.v2.rev.capFree": "Normal: your ad is listed by date, below every TOP and Super Top ad. People scroll past those first.",
   "post.v2.rev.yourTag": "YOUR AD",
   "post.v2.rev.earnTitle": "Earn from video calls",

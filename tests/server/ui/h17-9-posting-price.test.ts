@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { costAnswer } from "@/lib/ui/cost-answer";
 import { TEXT_DEFAULTS, makeT } from "@/lib/ui/text";
 
-/** H17.9: one posting-price message everywhere: "Your first 3 ads are free." Nothing says posting is free without that condition. */
+/** H17.9: one posting-price message everywhere: "Your first ad is free." Nothing says posting is free without that condition. */
 
-const MESSAGE = "Your first 3 ads are free.";
+const MESSAGE = "Your first ad is free.";
 const t = makeT();
 
 /** Wording that promises free posting with no condition. */
@@ -35,12 +35,12 @@ describe("the default site text", () => {
 });
 
 describe("How it works: what does it cost to post", () => {
-  const money = { paidPostingOn: true, postingFeeCredits: 30, creditPriceInr: 10, freeAdsPerAccount: 3 };
+  const money = { paidPostingOn: true, postingFeeCredits: 30, creditPriceInr: 10, freeAdsPerAccount: 1 };
 
-  it("says the first 3 ads are free, whatever the posting rule", () => {
+  it("says the first ad is free, whatever the posting rule", () => {
     expect(costAnswer(t, { ...money, paidPostingOn: false })).toContain(MESSAGE);
     const withFee = costAnswer(t, money);
-    expect(withFee).toContain("first 3 ads are free");
+    expect(withFee).toContain("first ad is free");
     expect(withFee).toContain("shown before you publish");
   });
 });
@@ -54,6 +54,6 @@ describe("other places that talk about the price of posting", () => {
   });
 
   it("the posting steps in the trust copy name the first-3-ads rule and the price shown before publishing", () => {
-    expect(read("src/content/trust.ts")).toContain("Your first 3 ads are free");
+    expect(read("src/content/trust.ts")).toContain("Your first ad is free");
   });
 });

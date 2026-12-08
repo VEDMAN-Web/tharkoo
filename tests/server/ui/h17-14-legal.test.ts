@@ -22,7 +22,7 @@ describe("the Terms page text", () => {
   it("is the approved Terms: its sections and its own sentences", () => {
     const text = TRUST.terms!.paragraphs.join("\n");
     for (const lead of ["**1. Who we are.**", "**6. Prohibited content and conduct.**", "**10. Credits and paid features.**", "**17. General.**"]) expect(text).toContain(lead);
-    expect(text).toContain("Your first 3 ads are free; after that the price is shown before you publish.");
+    expect(text).toContain("Your first ad is free; each ad after that costs a posting fee, and the price is shown before you publish.");
     expect(text).toContain("Tharkoo is restricted to adults.");
     expect(TRUST.terms!.title).toBe("Terms and Conditions");
   });
@@ -81,8 +81,8 @@ describe("the effective date is a field on the Site text screen", () => {
 });
 
 describe("the approved text keeps its own price message", () => {
-  it("says the first 3 ads are free and nothing says posting is free without that condition", () => {
-    expect(TERMS_MD).toContain("Your first 3 ads are free");
+  it("says the first ad is free and nothing says posting is free without that condition", () => {
+    expect(TERMS_MD).toContain("Your first ad is free");
     expect(`${TERMS_MD}\n${PRIVACY_MD}`).not.toMatch(/free to post|posting is free|free weekly/i);
   });
 });

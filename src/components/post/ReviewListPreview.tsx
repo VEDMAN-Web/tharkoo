@@ -3,6 +3,7 @@
 import { useT } from "@/components/help/UiTextProvider";
 import { PreviewCard, PreviewHead, PreviewPlaceholder, previewSlots, type PreviewHit, type Tier } from "./CategoryPreview";
 import "./category-step.css";
+import { durationText } from "@/lib/ads/lifetime-rules";
 
 /** H21.5a: "How it looks in the list": real ads of the category and city, with the person's own ad ("YOUR AD") where the chosen option puts it. */
 
@@ -50,7 +51,7 @@ export function ReviewListPreview({ kind, hours, categoryName, cityName, title, 
     { tier: "top", label: t("post.v2.cat.tierTop"), cards: [...(kind === "top" ? [mine("top")] : []), ...others("top")] },
     { tier: "all", label: t("post.v2.cat.tierAll"), cards: [...others("all"), ...(kind === "free" ? [mine("all")] : [])] },
   ];
-  const caption = kind === "super" ? t("post.v2.rev.capSuper", { hours: hours ?? "" }) : kind === "top" ? t("post.v2.rev.capTop", { hours: hours ?? "" }) : t("post.v2.rev.capFree");
+  const caption = kind === "super" ? t("post.v2.rev.capSuper", { hours: hours ? durationText(hours) : "" }) : kind === "top" ? t("post.v2.rev.capTop", { hours: hours ? durationText(hours) : "" }) : t("post.v2.rev.capFree");
   return (
     <section className={`tkp-catpre-${where}`} data-tk={`review-list-${where}`} data-kind={kind} aria-label={t("post.v2.rev.listTitle")}>
       <p className="tkp-catpre-title">{t("post.v2.rev.listTitle")}</p>

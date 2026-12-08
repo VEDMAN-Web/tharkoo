@@ -23,13 +23,14 @@ describe("H12.4 (d): the step 5 card title", () => {
 describe("H12.4 (e): How it works, what does it cost to post", () => {
   const money = { paidPostingOn: true, postingFeeCredits: 30, creditPriceInr: 10, freeAdsPerAccount: 3 };
 
-  it("says the first 3 ads are free when paid posting is off (H17.9 one message)", () => {
-    expect(costAnswer(t, { ...money, paidPostingOn: false })).toMatch(/^Your first 3 ads are free\./);
+  it("says the first ad is free when paid posting is off (H17.9 one message)", () => {
+    expect(costAnswer(t, { ...money, paidPostingOn: false })).toMatch(/^Your first ad is free\./);
   });
 
   it("says the first ads are free, then the fee in credits and rupees, read from the settings", () => {
     const text = costAnswer(t, money);
     expect(text).toContain("Your first 3 ads are free");
+    expect(costAnswer(t, { ...money, freeAdsPerAccount: 1 })).toContain("Your first ad is free. After that each ad costs 30 credits (₹300)");
     expect(text).toContain("30 credits (₹300)");
     expect(costAnswer(t, { ...money, freeAdsPerAccount: 5, postingFeeCredits: 20, creditPriceInr: 12 })).toContain("Your first 5 ads are free. After that each ad costs 20 credits (₹240)");
   });

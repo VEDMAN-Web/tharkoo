@@ -12,6 +12,7 @@ import type { PromoteOptions } from "./openPromote";
 import "@/components/recharge/recharge.css";
 import "./promote.css";
 import { SkPlans } from "@/components/ui/Sk";
+import { durationText } from "@/lib/ads/lifetime-rules";
 
 type Plan = { id: string; code: string; name: string; description: string; amount: number; durationHours: number };
 type Done = { name: string; endsAt: string | null; balance: number };
@@ -145,7 +146,7 @@ export function PromoteSheet({ options, onClose }: { options: PromoteOptions; on
                   name={plan.name}
                   price={t("promote.price", { count: money(plan.amount) })}
                   text={plan.description}
-                  extra={plan.durationHours === 1 ? t("promote.hour") : t("promote.hours", { count: plan.durationHours })}
+                  extra={durationText(plan.durationHours)}
                   tip={`${plan.description} ${t("promote.tip", { count: money(plan.amount) })}`}
                   selected={plan.id === selected}
                   onSelect={() => setSelected(plan.id)}
