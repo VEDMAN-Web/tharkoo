@@ -19,7 +19,7 @@ import { cities, citiesOfCountry, districts, loadLocations, locationBySlug, sibl
 import type { ListingDoc } from "@/lib/models";
 import { readContent } from "@/lib/ui/site-content";
 import { LISTING_PAGE_SIZE } from "@/lib/listing-page-size";
-import { composeHomeAds, HOME_ADS_LIMIT } from "@/lib/home-ads";
+import { composeHomeAds, HOME_AD_STATUSES, HOME_ADS_LIMIT } from "@/lib/home-ads";
 import { newestFirst } from "@/lib/seo/home-blog";
 
 const PAGE_SIZE = LISTING_PAGE_SIZE;
@@ -199,15 +199,16 @@ export async function getHomeAds(limit = HOME_ADS_LIMIT) {
     60_000,
     async () => {
       await connectDb();
-      const order = await Listing.find({ homeShow: true, status: "active", feedHidden: { $ne: true } })
+      // H25.7: the home page shows only the ads the admin chose, in the admin's order, also after they expire.
+      // New ads never fill the home page on their own.
+      const order = await Listing.find({ homeShow: true, status: { $in: [...HOME_AD_STATUSES] }, feedHidden: { $ne: true } })
         .sort({ homeOrder: 1, updatedAt: -1 })
         .limit(limit)
         .select("slug")
         .lean<{ slug?: string }[]>();
       const chosenSlugs = order.map((row) => row.slug || "").filter(Boolean);
       const chosen = chosenSlugs.length ? (await queryListings({ countrySlug: DEFAULT_COUNTRY_SLUG, homeChosen: true, page: 1, pageSize: limit, sort: "fresh" })).legacy : [];
-      const fill = (await queryListings({ countrySlug: DEFAULT_COUNTRY_SLUG, page: 1, pageSize: limit, sort: "fresh" })).legacy;
-      return composeHomeAds(chosenSlugs, chosen, fill, limit);
+      return composeHomeAds(chosenSlugs, chosen, [], limit);
     },
     ["feed", "listings"],
     true,

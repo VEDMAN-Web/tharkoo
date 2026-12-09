@@ -1,4 +1,5 @@
 import { publicSellerName } from "@/lib/seller-name";
+import { HOME_AD_STATUSES } from "@/lib/home-ads";
 import { Types, type QueryFilter } from "mongoose";
 import { cached } from "@/lib/cache";
 import { connectDb } from "@/lib/db";
@@ -450,7 +451,12 @@ export async function buildFilter(input: ListingQuery): Promise<QueryFilter<List
   if (input.slug) filter.slug = input.slug;
   else {
     filter.feedHidden = { $ne: true };
-    if (input.homeChosen) filter.homeShow = true;
+    if (input.homeChosen) {
+      // H25.7: the admin's chosen home ads stay on the home page after they expire.
+      filter.homeShow = true;
+      filter.status = { $in: [...HOME_AD_STATUSES] };
+      delete filter.$nor;
+    }
     if (input.excludeSlug) filter.slug = { $ne: input.excludeSlug };
   }
   if (input.attributes && Object.keys(input.attributes).length > 0) {
