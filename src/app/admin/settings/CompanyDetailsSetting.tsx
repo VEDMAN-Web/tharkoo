@@ -12,7 +12,6 @@ const ROWS: { key: keyof CompanyDetails; label: string; placeholder: string; max
   { key: "name", label: "Company name", placeholder: "As registered", max: 120 },
   { key: "address", label: "Registered office address", placeholder: "Street, postcode, city, country", max: 300, long: true },
   { key: "regNo", label: "Registration number", placeholder: "For example HE 123456", max: 60 },
-  { key: "email", label: "Company email (optional)", placeholder: "legal@example.com", max: 120, type: "email" },
 ];
 
 /** H25.4: admins. The company that runs the site, shown on the Terms, Privacy and Cookie pages and in one line in the footer. */
@@ -35,7 +34,7 @@ export function CompanyDetailsSetting({ initial }: { initial: CompanyDetails }) 
     <SettingItem
       id="company-details-title"
       title="Company details"
-      help="The company that runs the site. Shown in a box on the Terms, Privacy and Cookie pages, and as one small line in the footer of every page. Leave the name empty to show nothing."
+      help="Shown as one line, Name | Address | Registration number, in the footer of every page and on the Terms, Privacy and Cookie pages. Leave the name empty to show nothing."
     >
       {ROWS.map((row) => (
         <div className="adm-k-field" key={row.key}>

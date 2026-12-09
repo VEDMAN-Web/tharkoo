@@ -40,12 +40,11 @@ describe("company details setting", () => {
     expect(JSON.stringify(event?.after)).toContain("HE 000000");
   });
 
-  it("the box shows every filled field and leaves out empty ones", () => {
-    const html = renderToStaticMarkup(createElement(CompanyBox, { details: { ...sample, email: "" } }));
-    expect(html).toContain("Tharkoo is run by Example Holdings Ltd.");
-    expect(html).toContain("Registered office: 1 Sample Street, 1000 Nicosia, Cyprus");
-    expect(html).toContain("Registration number: HE 000000");
-    expect(html).not.toContain("Email:");
+  it("shows one line, Name | Address | Registration number, and never the email", () => {
+    const html = renderToStaticMarkup(createElement(CompanyBox, { details: sample }));
+    expect(html).toContain("Example Holdings Ltd | 1 Sample Street, 1000 Nicosia, Cyprus | Registration number: HE 000000");
+    expect(html).not.toContain("legal@example.test");
+    expect(html).not.toContain("run by");
   });
 
   it("refuses a broken email and stores nothing", async () => {
@@ -60,10 +59,10 @@ describe("company details setting", () => {
 });
 
 describe("the footer line", () => {
-  it("puts the filled fields on one line, and nothing without a name", () => {
+  it("is the same one line, and nothing without a name", () => {
     const html = renderToStaticMarkup(createElement(CompanyBox, { details: sample, compact: true }));
-    expect(html).toContain("Tharkoo is run by Example Holdings Ltd · Registered office: 1 Sample Street, 1000 Nicosia, Cyprus · Registration number: HE 000000");
-    expect(html).toContain('href="mailto:legal@example.test"');
+    expect(html).toContain("Example Holdings Ltd | 1 Sample Street, 1000 Nicosia, Cyprus | Registration number: HE 000000");
+    expect(html).not.toContain("mailto:");
     expect(renderToStaticMarkup(createElement(CompanyBox, { details: { ...sample, name: "" }, compact: true }))).toBe("");
   });
 });
