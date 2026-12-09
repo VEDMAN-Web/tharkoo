@@ -101,7 +101,7 @@ describe("createAdminAd", () => {
 
     const created = await createAdminAd(
       actor,
-      adInput({ ownerEmail: "broker@example.com", categoryId: category._id.toString(), cityId: city._id.toString() }),
+      adInput({ photoIds: await photos(owner._id, 1), ownerEmail: "broker@example.com", categoryId: category._id.toString(), cityId: city._id.toString() }),
       "req-1",
     );
 
@@ -119,7 +119,7 @@ describe("createAdminAd", () => {
     const staff = await account("staff@example.com", ["admin"]);
     const { category, city } = await catalogue();
 
-    const created = await createAdminAd({ id: staff._id.toString(), roles: ["admin"] }, adInput({ categoryId: category._id.toString(), cityId: city._id.toString() }), "req-2");
+    const created = await createAdminAd({ id: staff._id.toString(), roles: ["admin"] }, adInput({ photoIds: await photos(staff._id, 1), categoryId: category._id.toString(), cityId: city._id.toString() }), "req-2");
 
     expect(created.ownerId).toBe(staff._id.toString());
   });
@@ -137,7 +137,7 @@ describe("createAdminAd", () => {
     const boss = await account("boss@example.com", ["superadmin"]);
     const { category, city } = await catalogue();
 
-    const created = await createAdminAd({ id: boss._id.toString(), roles: ["superadmin"] }, adInput({ status: "active", categoryId: category._id.toString(), cityId: city._id.toString() }), "req-4");
+    const created = await createAdminAd({ id: boss._id.toString(), roles: ["superadmin"] }, adInput({ photoIds: await photos(boss._id, 1), status: "active", categoryId: category._id.toString(), cityId: city._id.toString() }), "req-4");
 
     expect(created.status).toBe("active");
     expect((await Listing.findById(created.id).lean())?.status).toBe("active");
@@ -172,7 +172,7 @@ describe("createAdminAd", () => {
     const actor = { email: "staff@example.com", roles: ["admin"] };
 
     const added = await createPlace(actor, { type: "city", parentId: state._id.toString(), name: "Navsari" });
-    const created = await createAdminAd({ id: staff._id.toString(), roles: ["admin"] }, adInput({ categoryId: category._id.toString(), cityId: added.id }), "req-8");
+    const created = await createAdminAd({ id: staff._id.toString(), roles: ["admin"] }, adInput({ photoIds: await photos(staff._id, 1), categoryId: category._id.toString(), cityId: added.id }), "req-8");
 
     const listing = await Listing.findById(created.id).lean();
     expect(listing?.cityId?.toString()).toBe(added.id);

@@ -11,6 +11,7 @@ import { submitListing } from "@/server/listings/service";
 import { AuditEvent, Category, Listing, Session, User, WalletEntry } from "@/server/models";
 import { ensureWalletRefKeyIndex } from "../../../scripts/ensure-wallet-index.mjs";
 import { clearMemoryMongo, connectMemoryMongo, disconnectMemoryMongo } from "../../setup/mongo";
+import { clearedPhotoId } from "../../setup/cleared-photo";
 
 const admin = { actorId: "000000000000000000000001", roles: ["admin"], requestId: "req" };
 const attest = { adult: true as const, accurate: true as const, rights: true as const };
@@ -52,6 +53,7 @@ async function draftFor(userId: string, slug = "dating") {
     cityId: new mongoose.Types.ObjectId(),
     contact: { phone: "9876543210" },
     attributes: { age: 28 },
+    mediaIds: [await clearedPhotoId(userId)],
   });
 }
 

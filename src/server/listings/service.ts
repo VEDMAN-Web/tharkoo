@@ -30,7 +30,7 @@ import {
 } from "@/server/models";
 import { categoryNeedsSubcategory } from "@/server/categories/public";
 import { Subcategory } from "@/server/models/subcategory";
-import { AD_MEDIA_LIMIT_MESSAGE, AD_MEDIA_MAX } from "@/server/media/config";
+import { AD_MEDIA_LIMIT_MESSAGE, AD_MEDIA_MAX, PHOTO_REQUIRED_MESSAGE } from "@/server/media/config";
 import { adVideoCount } from "@/server/media/limit";
 import { assertVerified } from "@/server/verification/service";
 import { hashIp } from "@/server/shared/crypto";
@@ -606,6 +606,8 @@ export async function submitListing(
   listing.attributes = attributes;
   listing.markModified("attributes");
   const mediaIds = listing.mediaIds ?? [];
+  // H25.3: every ad needs at least one photo.
+  if (mediaIds.length === 0) throw new ValidationError("Invalid request", { mediaIds: [PHOTO_REQUIRED_MESSAGE] });
   const assets = mediaIds.length ? await MediaAsset.find({ _id: { $in: mediaIds } }) : [];
   const mediaCleared =
     assets.length === mediaIds.length &&

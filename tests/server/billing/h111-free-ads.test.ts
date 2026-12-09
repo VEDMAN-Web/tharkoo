@@ -15,6 +15,7 @@ import { ForbiddenError, ValidationError } from "@/server/http";
 import { enoughFor } from "@/lib/price-list";
 import { AuditEvent, Category, Listing, PromotionProduct, User } from "@/server/models";
 import { clearMemoryMongo, connectMemoryMongo, disconnectMemoryMongo } from "../../setup/mongo";
+import { clearedPhotoId } from "../../setup/cleared-photo";
 
 const admin: AdminCtx = { actorId: String(new mongoose.Types.ObjectId()), email: "admin@example.test", roles: ["admin"], requestId: "r" };
 const support: AdminCtx = { actorId: String(new mongoose.Types.ObjectId()), email: "sup@example.test", roles: ["support"], requestId: "r2" };
@@ -61,6 +62,7 @@ async function draftFor(userId: string) {
     status: "draft",
     cityId: new mongoose.Types.ObjectId(),
     contact: { phone: "9876543210" },
+    mediaIds: [await clearedPhotoId(userId)],
   });
 }
 

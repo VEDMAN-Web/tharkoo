@@ -564,7 +564,10 @@ export function PostWizard({
   async function continueFrom(from: NewPostStep) {
     if (!showErrors(errorsForStep(validate(), from, Boolean(about), moreKeys))) return;
     if (from === "category") return setStep(no("details"));
-    if (from === "photos") return remember(draftId, returnToReview.current ? no("review") : no("contact"));
+    if (from === "photos") {
+      if (!photoCount) return setBanner(t("post.v2.ph.needOne"));
+      return remember(draftId, returnToReview.current ? no("review") : no("contact"));
+    }
     if (from === "contact" && !(await saveAbout())) return;
     const id = await saveAll(from === "contact");
     if (id) {
@@ -1260,7 +1263,7 @@ export function PostWizard({
                     </button>
                   ) : (
                     <button type="button" className="tkp-btn tkp-btn-primary" data-tk="go-on" disabled={busy || (current === "category" && !categoryReady) || (current === "photos" && photoBusy)} onClick={() => continueFrom(current)}>
-                      {current === "photos" && photoCount === 0 ? t("post.v2.ph.skip") : stepCopy.nextLabel || t("post.nav.continue")}
+                      {stepCopy.nextLabel || t("post.nav.continue")}
                     </button>
                   )}
                 </div>

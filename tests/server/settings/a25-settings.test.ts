@@ -13,6 +13,7 @@ import { PAUSE_MESSAGES, readEmergency, setEmergencySwitch } from "@/server/sett
 import { readRawSite, readSettingsData, saveUndoWindows, setPostModeration } from "@/server/settings/settings-admin";
 import { requestTour } from "@/server/tours/service";
 import { clearMemoryMongo, connectMemoryMongo, disconnectMemoryMongo } from "../../setup/mongo";
+import { clearedPhotoId } from "../../setup/cleared-photo";
 
 const ctxOf = (roles: string[], n: number): AdminCtx => ({ actorId: `00000000000000000000006${n}`, email: `staff${n}@example.com`, roles, requestId: `req-${n}` });
 const admin = ctxOf(["admin"], 1);
@@ -41,7 +42,7 @@ async function member(createdAt?: Date) {
 
 async function draftFor(userId: string) {
   const category = (await Category.findOne({ slug: "dating" })) ?? (await Category.create({ slug: "dating", name: "dating", enabled: true }));
-  return Listing.create({ ownerId: userId, categoryId: category._id, title: "Coffee and a walk", description: "Looking to meet for coffee and a walk.", status: "draft", cityId: new mongoose.Types.ObjectId(), contact: { phone: "9876543210" }, attributes: { age: 28 } });
+  return Listing.create({ ownerId: userId, categoryId: category._id, title: "Coffee and a walk", description: "Looking to meet for coffee and a walk.", status: "draft", cityId: new mongoose.Types.ObjectId(), contact: { phone: "9876543210" }, attributes: { age: 28 }, mediaIds: [await clearedPhotoId(userId)] });
 }
 
 const OLD = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);

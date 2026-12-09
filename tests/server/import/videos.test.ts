@@ -33,7 +33,7 @@ function video(name: string, over: Partial<ChosenVideo> = {}): ChosenVideo {
   return { name, size: 5 * MB, type: "video/mp4", seconds: 12, ...over };
 }
 
-function listingRow(title: string, videos = "", photos = "") {
+function listingRow(title: string, videos = "", photos = "/uploads/own-photo.jpg") { // H25.3: every ad needs a photo
   return `cycles,surat,adajan,${title},A well kept cycle,4500,used,${photos},${videos}`;
 }
 
@@ -42,7 +42,7 @@ const csvOf = (...rows: string[]) => [HEAD, ...rows].join("\n");
 const uploads: UploadOptions[] = [];
 
 async function partner() {
-  return User.create({
+  const user = await User.create({
     email: EMAIL,
     passwordHash: "not-a-secret",
     displayName: "Surat Brokers",
@@ -52,6 +52,9 @@ async function partner() {
     verificationStatus: "approved",
     status: "active",
   });
+  // H25.3: every ad needs a photo; the rows use this cleared upload of the partner.
+  await MediaAsset.create({ ownerId: user._id, kind: "image", objectKey: "/uploads/own-photo.jpg", status: "cleared", clearedAt: new Date(), contentType: "image/jpeg" });
+  return user;
 }
 
 async function catalogue() {
