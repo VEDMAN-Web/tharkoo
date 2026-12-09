@@ -33,6 +33,7 @@ import {
   VIDEO_MAX_SECONDS,
   VIDEO_RULE_MESSAGE,
   VIDEO_TYPES,
+  PHOTO_REQUIRED_MESSAGE,
   importPhotoLimit,
   onVercel,
   optionalCloudinary,
@@ -231,6 +232,7 @@ async function checkAd(input: ParsedAd, owner: Owner): Promise<{ errors: string[
   const subcategoryId = await checkSubcategory(category._id, input.subcategoryId, errors);
   const place = await checkPlace(input, errors);
   const limit = adPhotoLimit(category.importMaxPhotos ?? (await kindMaxPhotos(category.kind)));
+  if (input.photoIds.length === 0) errors.push(PHOTO_REQUIRED_MESSAGE);
   if (input.photoIds.length > limit) errors.push(`Too many photos: ${input.photoIds.length}. The limit for this category is ${limit}`);
   if (input.photoIds.length + input.videoIds.length > AD_MEDIA_MAX) errors.push(AD_MEDIA_LIMIT_MESSAGE);
   await checkMedia(owner.id, input.photoIds, "image", errors);

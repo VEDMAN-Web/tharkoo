@@ -11,6 +11,7 @@ import { AuditEvent, Category, Listing, User } from "@/server/models";
 import { evaluatePublishGate } from "@/server/shared/publish-gate";
 import { parseListingAttributes } from "@/server/shared/fields";
 import { clearMemoryMongo, connectMemoryMongo, disconnectMemoryMongo } from "../../setup/mongo";
+import { clearedPhotoId } from "../../setup/cleared-photo";
 
 const admin: AdminCtx = { actorId: "000000000000000000000071", email: "admin@example.com", roles: ["admin"], requestId: "r-a" };
 const actor = { email: "admin@example.com", roles: ["admin"] };
@@ -77,8 +78,8 @@ describe("H10.1 people protection", () => {
   it("submitting a renamed people ad needs an age of 18 or more", async () => {
     const category = await renamedPeople();
     const user = await User.create({ email: "asha@example.com", displayName: "Asha", passwordHash: "x", status: "active", roles: ["user"], dateOfBirth: new Date("1990-01-01"), attestedAdultAt: new Date(), verificationStatus: "approved" });
-    const draft = (attributes: Record<string, unknown>) =>
-      Listing.create({ ownerId: user._id, categoryId: category._id, title: "Coffee and a walk", description: "Looking to meet for coffee and a walk.", status: "draft", cityId: new mongoose.Types.ObjectId(), contact: { phone: "9876543210" }, attributes });
+    const draft = async (attributes: Record<string, unknown>) =>
+      Listing.create({ ownerId: user._id, categoryId: category._id, title: "Coffee and a walk", description: "Looking to meet for coffee and a walk.", status: "draft", cityId: new mongoose.Types.ObjectId(), contact: { phone: "9876543210" }, attributes, mediaIds: [await clearedPhotoId(user._id)] });
     const attest = { adult: true, accurate: true, rights: true } as const;
     const without = await draft({ interest: "Coffee" });
     await expect(submitListing(String(without._id), String(user._id), attest, "r1")).rejects.toThrow();
@@ -91,7 +92,7 @@ describe("H10.1 people protection", () => {
   it("H18.11: an ad publishes even when its saved answers hold an age or an old field its category does not ask for", async () => {
     const category = await Category.create({ slug: "pride-circle", name: "Pride circle", enabled: true, kind: "community", fields: [{ key: "interest", label: "Interest", type: "text", required: true, order: 0, enabled: true }] });
     const user = await User.create({ email: "ravi@example.com", displayName: "Ravi", passwordHash: "x", status: "active", roles: ["user"], dateOfBirth: new Date("1990-01-01"), attestedAdultAt: new Date(), verificationStatus: "approved" });
-    const ad = await Listing.create({ ownerId: user._id, categoryId: category._id, title: "Book club on Sundays", description: "Join us for books and tea every Sunday.", status: "draft", cityId: new mongoose.Types.ObjectId(), contact: { phone: "9876543210" }, attributes: { interest: "Likes, 1", age: 26, oldField: "left over" } });
+    const ad = await Listing.create({ ownerId: user._id, categoryId: category._id, title: "Book club on Sundays", description: "Join us for books and tea every Sunday.", status: "draft", cityId: new mongoose.Types.ObjectId(), contact: { phone: "9876543210" }, attributes: { interest: "Likes, 1", age: 26, oldField: "left over" }, mediaIds: [await clearedPhotoId(user._id)] });
     await expect(submitListing(String(ad._id), String(user._id), { adult: true, accurate: true, rights: true }, "r9")).resolves.toBeTruthy();
     const saved = await Listing.findById(ad._id).lean<{ attributes: Record<string, unknown> }>();
     expect(saved?.attributes).toEqual({ interest: "Likes, 1", age: 26 });
@@ -100,7 +101,7 @@ describe("H10.1 people protection", () => {
   it("H22.4: an account with no date of birth and no earlier 18+ tick publishes after the Review tick", async () => {
     const category = await Category.create({ slug: "pride-dob", name: "Pride dob", enabled: true, kind: "community", fields: [{ key: "interest", label: "Interest", type: "text", required: true, order: 0, enabled: true }] });
     const user = await User.create({ email: "newbie@example.com", displayName: "Newbie", status: "active", roles: ["user"], verificationStatus: "unsubmitted" });
-    const ad = await Listing.create({ ownerId: user._id, categoryId: category._id, title: "Book club on Sundays", description: "Join us for books and tea every Sunday.", status: "draft", cityId: new mongoose.Types.ObjectId(), contact: { phone: "9876543210" }, attributes: { interest: "Books" } });
+    const ad = await Listing.create({ ownerId: user._id, categoryId: category._id, title: "Book club on Sundays", description: "Join us for books and tea every Sunday.", status: "draft", cityId: new mongoose.Types.ObjectId(), contact: { phone: "9876543210" }, attributes: { interest: "Books" }, mediaIds: [await clearedPhotoId(user._id)] });
     await expect(submitListing(String(ad._id), String(user._id), { adult: true, accurate: true, rights: true }, "d1")).resolves.toBeTruthy();
     const stored = await User.findById(user._id).lean();
     expect(stored?.dateOfBirth).toBeUndefined();
@@ -110,7 +111,7 @@ describe("H10.1 people protection", () => {
   it("H18.12: a live ad with an age its category does not list can still be edited", async () => {
     const category = await Category.create({ slug: "pride-edit", name: "Pride edit", enabled: true, kind: "community", fields: [{ key: "interest", label: "Interest", type: "text", required: true, order: 0, enabled: true }] });
     const user = await User.create({ email: "meera@example.com", displayName: "Meera", passwordHash: "x", status: "active", roles: ["user"], dateOfBirth: new Date("1990-01-01"), attestedAdultAt: new Date(), verificationStatus: "approved" });
-    const ad = await Listing.create({ ownerId: user._id, categoryId: category._id, title: "Book club on Sundays", description: "Join us for books and tea every Sunday.", status: "draft", cityId: new mongoose.Types.ObjectId(), contact: { phone: "9876543210" }, attributes: { interest: "Books", age: 30 } });
+    const ad = await Listing.create({ ownerId: user._id, categoryId: category._id, title: "Book club on Sundays", description: "Join us for books and tea every Sunday.", status: "draft", cityId: new mongoose.Types.ObjectId(), contact: { phone: "9876543210" }, attributes: { interest: "Books", age: 30 }, mediaIds: [await clearedPhotoId(user._id)] });
     await submitListing(String(ad._id), String(user._id), { adult: true, accurate: true, rights: true }, "e1");
     await expect(patchListing(String(ad._id), String(user._id), { stage: "details", attributes: { interest: "Books and tea", age: 30 } }, "e2")).resolves.toBeTruthy();
   });

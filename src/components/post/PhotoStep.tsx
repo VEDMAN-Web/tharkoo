@@ -476,7 +476,7 @@ export function PhotoStep({
       {onBack && onNext ? (
         <div className="tkp-photo-nav">
           <button type="button" className="tkp-btn" onClick={onBack}>{steps.photos.backLabel || t("post.photo.back")}</button>
-          <button type="button" className="tkp-btn tkp-btn-primary" data-tk="go-on" disabled={busy} onClick={onNext}>{steps.photos.nextLabel || t("post.photo.next")}</button>
+          <button type="button" className="tkp-btn tkp-btn-primary" data-tk="go-on" disabled={busy || photos.length === 0} onClick={onNext}>{steps.photos.nextLabel || t("post.photo.next")}</button>
         </div>
       ) : null}
     </div>

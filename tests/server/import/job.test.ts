@@ -132,8 +132,8 @@ describe("dry run for a file with photos", () => {
   it("accepts exactly 500 rows", async () => {
     await partner();
     await catalogue();
-    const rows = Array.from({ length: 500 }, (_, index) => row(`Cycle ${index}`));
-    const dry = await dryRunImport(superadmin, EMAIL, file(...rows), []);
+    const rows = Array.from({ length: 500 }, (_, index) => row(`Cycle ${index}`, "p.jpg")); // H25.3: every ad needs a photo
+    const dry = await dryRunImport(superadmin, EMAIL, file(...rows), ["p.jpg"]);
     expect(dry.total).toBe(500);
     expect(dry.okCount).toBe(500);
   });
@@ -196,7 +196,7 @@ describe("partner import with photos, in blocks", () => {
   it("keeps one staff member's job away from another", async () => {
     await partner();
     await catalogue();
-    const created = await createImportJob(superadmin, { partnerEmail: EMAIL, csv: file(row("Cycle one")), fileNames: [], status: "pending" }, "req");
+    const created = await createImportJob(superadmin, { partnerEmail: EMAIL, csv: file(row("Cycle one", "p.jpg")), fileNames: ["p.jpg"], status: "pending" }, "req");
     await expect(getImportJob(admin, created.job.jobId)).rejects.toThrow(/not found/i);
     expect(await openImportJob(admin)).toBeNull();
   });

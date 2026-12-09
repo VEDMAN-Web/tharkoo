@@ -50,7 +50,7 @@ async function catalogue(ownerId: mongoose.Types.ObjectId) {
 }
 
 function row(title: string, extra: Partial<Record<"description" | "price" | "photos" | "city", string>> = {}) {
-  const { description = "A well kept cycle", price = "4500", photos = "", city = "surat" } = extra;
+  const { description = "A well kept cycle", price = "4500", photos = "/uploads/own-photo.jpg", city = "surat" } = extra; // H25.3: every ad needs a photo
   return `cycles,${city},adajan,${title},${description},${price},used,${photos}`;
 }
 
@@ -198,7 +198,7 @@ describe("partner import", () => {
   it("reads the price column into the real price field, not an attribute", async () => {
     const owner = await partner();
     await catalogue(owner._id);
-    const csv = ["category,city,title,description,amount,price", "cycles,surat,Priced cycle,A cycle,100,\"5,000\""].join("\n");
+    const csv = ["category,city,title,description,amount,price,photos", "cycles,surat,Priced cycle,A cycle,100,\"5,000\",/uploads/own-photo.jpg"].join("\n");
     const dry = await dryRunImport(admin, owner.email, csv);
     expect(dry.rows[0].errors).toEqual([]);
     await runImport(admin, owner.email, csv, "pending", "req-price");
@@ -210,7 +210,7 @@ describe("partner import", () => {
   it("rejects a price that is not a whole number of rupees", async () => {
     const owner = await partner();
     await catalogue(owner._id);
-    const csv = ["category,city,title,description,amount,price", "cycles,surat,Bad price,A cycle,100,12.5"].join("\n");
+    const csv = ["category,city,title,description,amount,price,photos", "cycles,surat,Bad price,A cycle,100,12.5,/uploads/own-photo.jpg"].join("\n");
     const dry = await dryRunImport(admin, owner.email, csv);
     expect(dry.rows[0].ok).toBe(false);
     expect(dry.rows[0].errors[0]).toMatch(/Price "12.5"/);

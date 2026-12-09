@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
 import { dryRunImport, runImport, type ImportActor } from "@/server/listings/import";
 import { createDraft, patchListing } from "@/server/listings/service";
-import { Category, Listing, Location, User } from "@/server/models";
+import { Category, Listing, Location, MediaAsset, User } from "@/server/models";
 import { Subcategory } from "@/server/models/subcategory";
 import { clearMemoryMongo, connectMemoryMongo, disconnectMemoryMongo } from "../../setup/mongo";
 
@@ -124,10 +124,12 @@ describe("CSV import sub-category column", () => {
 
   it("resolves a sub-category by name or slug and imports the row with it", async () => {
     const owner = await setup();
+    // H25.3: every ad needs a photo; both rows use one cleared upload of the owner.
+    await MediaAsset.create({ ownerId: owner._id, kind: "image", objectKey: "/uploads/own-photo.jpg", status: "cleared", clearedAt: new Date(), contentType: "image/jpeg" });
     const csv = [
-      head,
-      "cycles,surat,road-BIKES,Hero road cycle,A well kept cycle",
-      "cycles,surat,road-bikes,Second road cycle,Also well kept",
+      `${head},photos`,
+      "cycles,surat,road-BIKES,Hero road cycle,A well kept cycle,/uploads/own-photo.jpg",
+      "cycles,surat,road-bikes,Second road cycle,Also well kept,/uploads/own-photo.jpg",
     ].join("\n");
     const dry = await dryRunImport(admin, owner.email, csv);
     expect(dry.okCount).toBe(2);

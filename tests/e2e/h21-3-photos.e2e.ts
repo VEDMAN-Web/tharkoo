@@ -57,7 +57,7 @@ test.describe("H21.3 step 3 photos", () => {
     await expect(drop.getByText("Take a photo")).toBeVisible();
     await expect(drop.getByText("Add video")).toBeVisible();
     await expect(page.locator("[data-tk=photo-tip]")).toContainText("3 or more photos");
-    await expect(page.locator("[data-tk=go-on]")).toHaveText("Skip for now");
+    await expect(page.locator("[data-tk=go-on]")).toHaveText("Continue"); // H25.3: no skip, 1 photo is required
     // Guidelines: the side column on a computer, under the box on a phone. The numbers come from the upload rules.
     const guide = page.locator(phone ? "[data-tk=photo-guidelines-inline]" : "[data-tk=photo-guidelines-side]");
     await expect(guide).toBeVisible();

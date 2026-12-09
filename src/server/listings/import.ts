@@ -30,7 +30,7 @@ import { assertVerified } from "@/server/verification/service";
 import { idCheckRequired } from "@/server/settings/id-check";
 import { assertRowCap, parsePhotoCell } from "@/server/import/rules";
 import { parseVideoCell, videoProblem, type ChosenVideo } from "@/server/import/videos";
-import { AD_MEDIA_MAX, importPhotoLimit } from "@/server/media/config";
+import { AD_MEDIA_MAX, PHOTO_REQUIRED_MESSAGE, importPhotoLimit } from "@/server/media/config";
 import { publicPathsOf } from "@/server/listings/ad-code";
 
 export { MAX_IMPORT_ROWS, IMPORT_CHUNK_ROWS } from "@/server/import/rules";
@@ -328,7 +328,10 @@ async function photoByUrl(partnerId: string, url: string, errors: string[]): Pro
 /** Each photo entry is a chosen file (by name) or an existing upload URL. A missing file is a row error. */
 async function resolvePhotos(partnerId: string, cell: string, errors: string[], lookups: Lookups, categoryMax?: number | null) {
   const refs = parsePhotoCell(cell);
-  if (refs.length === 0) return [];
+  if (refs.length === 0) {
+    errors.push(PHOTO_REQUIRED_MESSAGE);
+    return [];
+  }
   // H6.18: every import row has the same limit as an ad (10 in total), bounded by the category maximum.
   const limit = importPhotoLimit(categoryMax);
   if (refs.length > limit) errors.push(`Too many photos: ${refs.length}. The limit is ${limit}`);

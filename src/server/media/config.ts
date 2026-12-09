@@ -51,6 +51,8 @@ export function cloudinaryEnv(): CloudinaryEnv {
 
 /** H6.18: one limit for every ad. Photos and videos together, for free, promoted, admin Create ad and partner import. */
 export const AD_MEDIA_MAX = 10;
+/** H25.3: every ad, posted by anyone, needs at least one photo. */
+export const PHOTO_REQUIRED_MESSAGE = "Add at least 1 photo";
 /** Shown when an ad would hold more than AD_MEDIA_MAX photos and videos. */
 export const AD_MEDIA_LIMIT_MESSAGE = `An ad can have up to ${AD_MEDIA_MAX} photos and videos in total`;
 
