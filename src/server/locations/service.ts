@@ -39,17 +39,43 @@ export interface PublicLocation {
 /** Only the fields the rows are used for. The long text fields (intro, landing, FAQs) are not read: with tens of thousands of places they cost memory on every refresh. `countryCode` is read by the country pages. */
 const ROW_FIELDS = "type slug name parentId enabled order oldSlugs countryCode popular";
 
+/**
+ * H25.6: the full list (30 000+ places) comes from the cloud database and takes 25 to 60 seconds to load, and every public
+ * change (an ad approved, a setting saved) clears the "locations" tag. Reloading it each time made visitors wait a minute.
+ * So the list is held in memory with a small stamp (how many places, newest change). On a refresh only the stamp is read;
+ * the list is loaded again only when a place was really added, changed or removed.
+ */
+type HeldRows = { stamp: string; rows: LocationRow[] };
+const held = globalThis as typeof globalThis & { __tkLocationRows?: HeldRows };
+
+async function locationsStamp(): Promise<string> {
+  const [count, newest] = await Promise.all([
+    Location.countDocuments(),
+    Location.findOne().sort({ updatedAt: -1, _id: -1 }).select("_id updatedAt").lean<{ _id?: unknown; updatedAt?: Date } | null>(),
+  ]);
+  return `${count}:${newest?.updatedAt ? new Date(newest.updatedAt).getTime() : 0}:${String(newest?._id ?? "")}`;
+}
+
 export async function loadLocations(): Promise<LocationRow[]> {
   return cached(
     "locations:rows",
     30_000,
     async () => {
       await connectDb();
-      const rows = await Location.find().select(ROW_FIELDS).lean();
-      return rows as LocationRow[];
+      const stamp = await locationsStamp();
+      const have = held.__tkLocationRows;
+      if (have && have.stamp === stamp) return have.rows;
+      const rows = (await Location.find().select(ROW_FIELDS).lean()) as LocationRow[];
+      held.__tkLocationRows = { stamp, rows };
+      return rows;
     },
     ["locations"],
   );
+}
+
+/** H25.6: tests start from an empty memory. */
+export function forgetHeldLocations(): void {
+  delete held.__tkLocationRows;
 }
 
 /**
