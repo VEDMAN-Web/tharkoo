@@ -20,6 +20,8 @@ import { plain } from "@/lib/plain";
 import { newDesignOn } from "@/server/site-links/new-design";
 import { readShellConfig } from "@/server/site-links/shell-config";
 import { NewHome } from "@/components/new/NewHome";
+import { CompanyBox } from "@/components/new/CompanyBox";
+import { readCompanyDetails } from "@/server/settings/company";
 import { HomeBlocksV2 } from "@/components/new/home-blocks/HomeBlocksV2";
 import type { BlockBase } from "@/server/models/layout";
 import { countryPlaces } from "@/server/locations/site-country";
@@ -48,7 +50,7 @@ async function publishedHome(): Promise<PublishedHome | null> {
 
 /** H7.4: the New design home, as in the Home mockup. Used only while the New design switch is on. */
 async function newHome(texts: ReturnType<typeof pickTexts>, layout?: BlockBase[]) {
-  const [content, paths, categories, countries, feed, shell, site] = await Promise.all([
+  const [content, paths, categories, countries, feed, shell, site, company] = await Promise.all([
     getHomepageContent(),
     getPaths(),
     getCategories().then(withCategoryIcons),
@@ -56,6 +58,7 @@ async function newHome(texts: ReturnType<typeof pickTexts>, layout?: BlockBase[]
     getHomeAds(),
     readShellConfig(),
     getSite(),
+    readCompanyDetails(),
   ]);
   return (
     <UiTextProvider texts={texts}>
@@ -82,6 +85,7 @@ async function newHome(texts: ReturnType<typeof pickTexts>, layout?: BlockBase[]
           categoriesCount={content.homeCategoriesCount}
         />
       )}
+      <CompanyBox details={company} compact />
     </UiTextProvider>
   );
 }

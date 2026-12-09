@@ -12,7 +12,7 @@ export async function saveCompanyDetailsAction(input: CompanyDetails): Promise<C
   try {
     const details = await saveCompanyDetails(await adminContext(), input);
     revalidatePath("/admin/settings/");
-    for (const path of ["/terms/", "/privacy/", "/cookies/"]) revalidatePath(path);
+    for (const path of ["/", "/terms/", "/privacy/", "/cookies/"]) revalidatePath(path);
     return { ok: true, details };
   } catch (error) {
     if (error instanceof HttpError) return { ok: false, message: error.message };

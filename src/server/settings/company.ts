@@ -7,7 +7,7 @@ import { Site } from "@/server/models";
 
 /**
  * H25.4: the company that runs the site, an admin setting. The legal pages (Terms, Privacy, Cookies) show it in a
- * "Who runs Tharkoo" box and the footer shows the name. An empty field is not shown; an empty name hides the box.
+ * "Who runs Tharkoo" box and the home page in one small line. An empty field is not shown; an empty name hides both.
  */
 export interface CompanyDetails {
   name: string;

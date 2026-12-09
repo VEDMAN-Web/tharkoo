@@ -58,3 +58,12 @@ describe("company details setting", () => {
     expect((await readCompanyDetails()).name).toBe("");
   });
 });
+
+describe("the home page line", () => {
+  it("puts the filled fields on one line, and nothing without a name", () => {
+    const html = renderToStaticMarkup(createElement(CompanyBox, { details: sample, compact: true }));
+    expect(html).toContain("Tharkoo is run by Example Holdings Ltd · Registered office: 1 Sample Street, 1000 Nicosia, Cyprus · Registration number: HE 000000");
+    expect(html).toContain('href="mailto:legal@example.test"');
+    expect(renderToStaticMarkup(createElement(CompanyBox, { details: { ...sample, name: "" }, compact: true }))).toBe("");
+  });
+});
