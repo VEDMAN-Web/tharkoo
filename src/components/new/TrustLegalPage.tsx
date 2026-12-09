@@ -6,6 +6,8 @@ import { newDesignOn } from "@/server/site-links/new-design";
 import { contactPath } from "@/lib/urls";
 import { makeT } from "@/lib/ui/text";
 import { textOverrides } from "@/app/admin/ui-text/store";
+import { readCompanyDetails } from "@/server/settings/company";
+import { CompanyBox } from "./CompanyBox";
 import { LegalDoc } from "./LegalDoc";
 import { LegalView } from "./LegalView";
 import "./new-design.css";
@@ -33,11 +35,17 @@ function ReportLink() {
 
 export async function TrustLegalPage({ trustKey }: { trustKey: TrustLegalKey }) {
   const copy = TRUST[trustKey];
-  const [newDesign, paths] = await Promise.all([newDesignOn(), getPaths()]);
+  const [newDesign, paths, details] = await Promise.all([newDesignOn(), getPaths(), trustKey === "safety" ? null : readCompanyDetails()]);
+  const company = details ? <CompanyBox details={details} /> : null;
   if (trustKey === "privacy" || trustKey === "terms") {
     const approved = APPROVED[trustKey];
     const effective = makeT(await textOverrides())(approved.effective);
-    const body = <LegalDoc blocks={copy.paragraphs} tableLabel={approved.table} />;
+    const body = (
+      <>
+        <LegalDoc blocks={copy.paragraphs} tableLabel={approved.table} />
+        {company}
+      </>
+    );
     if (!newDesign) return <StaticPage title={copy.title}><p>Effective date: {effective}</p>{body}</StaticPage>;
     return (
       <LegalView
@@ -60,6 +68,7 @@ export async function TrustLegalPage({ trustKey }: { trustKey: TrustLegalKey }) 
           <p key={paragraph.slice(0, 40)}>{paragraph}</p>
         ))}
         {trustKey === "safety" ? <ReportLink /> : null}
+        {company}
       </StaticPage>
     );
   }
@@ -76,6 +85,7 @@ export async function TrustLegalPage({ trustKey }: { trustKey: TrustLegalKey }) 
         askLabel="Questions about this page?"
       />
       {trustKey === "safety" ? <ReportLink /> : null}
+      {company ? <div className="tkp-after-article">{company}</div> : null}
     </>
   );
 }

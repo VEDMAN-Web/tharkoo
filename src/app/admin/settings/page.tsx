@@ -11,11 +11,13 @@ import { readAwayHours } from "@/server/availability/service";
 import { idCheckRequired } from "@/server/settings/id-check";
 import { readLogos } from "@/server/settings/logo";
 import { readGoogleAnalyticsId } from "@/server/settings/analytics";
+import { readCompanyDetails } from "@/server/settings/company";
 import { readRtaLabel } from "@/server/settings/rta-label";
 import { readSettingsData } from "@/server/settings/settings-admin";
 import { readWatermarkSettings } from "@/server/settings/watermark";
 import { newDesignOn } from "@/server/site-links/new-design";
 import { AwayHoursSetting } from "./AwayHoursSetting";
+import { CompanyDetailsSetting } from "./CompanyDetailsSetting";
 import { GoogleAnalyticsSetting } from "./GoogleAnalyticsSetting";
 import { RtaLabelSwitch } from "./RtaLabelSwitch";
 import { ViewsClicksSetting } from "./ViewsClicksSetting";
@@ -48,7 +50,7 @@ export default async function Page() {
   }
   const isSuperadmin = roles.includes("superadmin");
   const isAdmin = isAdminRole(roles);
-  const [data, codeOnly, idCheck, watermark, logos, away, newDesign, analyticsId, rtaLabel, viewsSettings] = await Promise.all([
+  const [data, codeOnly, idCheck, watermark, logos, away, newDesign, analyticsId, rtaLabel, viewsSettings, company] = await Promise.all([
     readSettingsData(),
     isSuperadmin ? codeOnlyLoginEnabled() : Promise.resolve(false),
     isSuperadmin ? idCheckRequired() : Promise.resolve(false),
@@ -59,6 +61,7 @@ export default async function Page() {
     isAdmin ? readGoogleAnalyticsId() : Promise.resolve(null),
     isAdmin ? readRtaLabel() : Promise.resolve(null),
     isAdmin ? readViewsSettings() : Promise.resolve(null),
+    isAdmin ? readCompanyDetails() : Promise.resolve(null),
   ]);
   const signIn = isSuperadmin ? (
     <>
@@ -71,6 +74,7 @@ export default async function Page() {
   const site = (
     <>
       {isSuperadmin ? <NewDesignSwitch initial={newDesign} /> : null}
+      {company ? <CompanyDetailsSetting initial={company} /> : null}
       {away ? <AwayHoursSetting initial={away} /> : null}
       {analyticsId !== null ? <GoogleAnalyticsSetting initial={analyticsId} /> : null}
       {rtaLabel !== null ? <RtaLabelSwitch initial={rtaLabel} /> : null}

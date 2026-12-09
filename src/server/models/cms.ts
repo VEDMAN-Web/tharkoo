@@ -31,6 +31,10 @@ export interface SiteDoc extends BaseDoc {
   name?: string;
   tagline?: string;
   legalName?: string;
+  /** H25.4: company details an admin enters in Settings; shown on the legal pages. Empty means not shown. */
+  companyAddress?: string;
+  companyRegNo?: string;
+  companyEmail?: string;
   countryName?: string;
   supportHours?: string;
   supportWhatsapp?: string;
@@ -211,6 +215,9 @@ const siteSchema = new Schema<SiteDoc>(
     name: String,
     tagline: String,
     legalName: String,
+    companyAddress: String,
+    companyRegNo: String,
+    companyEmail: String,
     countryName: String,
     supportHours: String,
     supportWhatsapp: String,
