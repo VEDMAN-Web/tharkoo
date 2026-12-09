@@ -1,0 +1,7 @@
+/* H25.4: Who runs Tharkoo: a box on the legal pages, one small line in the footer */
+.tk-company-box { margin: 24px 0 8px; padding: 16px 18px; border: 1px solid #eadfe6; border-radius: 12px; background: #fff; font-weight: 400; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.tk-company-box h2 { margin: 0 0 8px; font-size: 17px; }
+.tk-company-box p { margin: 4px 0; }
+.tk-company-box a, .tk-company-line a { color: #c2185b; }
+.tk-company-line { max-width: 1280px; margin: 24px auto 8px; padding: 0 24px; box-sizing: border-box; font-size: 13px; line-height: 1.5; color: #5f5560; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .tk-company-line { padding: 0 16px; } }

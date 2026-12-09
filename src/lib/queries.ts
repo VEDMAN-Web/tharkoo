@@ -35,7 +35,7 @@ export async function getSite() {
         (await Site.findOne({ key: "default" }).lean()) ?? {
           name: "Tharkoo",
           tagline: "Tharkoo, premium classifieds in India.",
-          legalName: "SparkBeta Tech",
+          legalName: "",
           countryName: "India",
           supportHours: "Mon-Fri 14:00-20:00 IST",
           ageGateEnabled: true,
