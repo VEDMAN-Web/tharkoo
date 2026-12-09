@@ -432,6 +432,19 @@ export async function getBlogPosts() {
   return newestFirst(await BlogPost.find({ status: "published" }).lean());
 }
 
+/** H25.2: the newest published guides about a city (its slug in the article's address or its name in the title), for the city page. */
+export async function cityGuides(citySlug: string, cityName: string, limit = 6) {
+  await connectDb();
+  const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rows = await BlogPost.find({
+    status: "published",
+    $or: [{ slug: { $regex: `(^|-)${escape(citySlug)}(-|$)` } }, { title: { $regex: `\\b${escape(cityName)}\\b`, $options: "i" } }],
+  })
+    .select("slug title date createdAt")
+    .lean<Array<{ slug: string; title: string; date?: string; createdAt?: Date }>>();
+  return newestFirst(rows).slice(0, limit).map((row) => ({ slug: row.slug, title: row.title }));
+}
+
 /** H24.3: the first published article among these slugs (a city page links to its guide). */
 export async function findGuide(slugs: string[]) {
   await connectDb();
