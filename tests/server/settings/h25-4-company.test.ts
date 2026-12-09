@@ -59,7 +59,7 @@ describe("company details setting", () => {
   });
 });
 
-describe("the home page line", () => {
+describe("the footer line", () => {
   it("puts the filled fields on one line, and nothing without a name", () => {
     const html = renderToStaticMarkup(createElement(CompanyBox, { details: sample, compact: true }));
     expect(html).toContain("Tharkoo is run by Example Holdings Ltd · Registered office: 1 Sample Street, 1000 Nicosia, Cyprus · Registration number: HE 000000");

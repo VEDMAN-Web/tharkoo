@@ -1,5 +1,6 @@
 import { readPaths } from "@/lib/urls";
 import { getCategories, getCities, getSite } from "@/lib/queries";
+import { companyFromSite } from "@/lib/company";
 import { plain } from "@/lib/plain";
 import { safeHref } from "@/lib/sanitize";
 import { textOverrides } from "@/app/admin/ui-text/store";
@@ -39,6 +40,9 @@ type SiteFields = {
   name?: string;
   tagline?: string;
   legalName?: string;
+  companyAddress?: string;
+  companyRegNo?: string;
+  companyEmail?: string;
   countryName?: string;
   supportHours?: string;
   logoText?: string;
@@ -92,6 +96,7 @@ function chromeData(shell: Shell, signIn: ChromeData["signIn"]): ChromeData {
       logos: siteLogos(site),
       analyticsId: cleanGaId(site.googleAnalyticsId),
       rtaLabel: site.rtaLabel !== false,
+      company: companyFromSite(site),
     },
     content: { hero, header, socials, support, footer, age, cookies },
     footerLinks: plain(navLinks(site.footerLinks)),

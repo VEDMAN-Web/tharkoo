@@ -41,7 +41,7 @@ export async function ensureHomepageDocument() {
       key: "default",
       name: "Tharkoo",
       tagline: "Tharkoo, premium classifieds in India.",
-      legalName: "SparkBeta Tech",
+      legalName: "",
       countryName: "India",
       ageGateEnabled: true,
       homepage: { content },

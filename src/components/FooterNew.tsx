@@ -12,6 +12,8 @@ import { useUrlPaths } from "./UrlPaths";
 import { useT } from "./help/UiTextProvider";
 import { BrandMark, type BrandName } from "./BrandMarks";
 import "./FooterNew.css";
+import { CompanyBox } from "./new/CompanyBox";
+import type { CompanyDetails } from "@/lib/company";
 import type { ShellConfig, ShellContact, ShellLink } from "@/server/site-links/shell-config-rules";
 
 type Cat = { slug: string; name: string };
@@ -133,7 +135,7 @@ function LinkColumn({ title, items, className, extra }: { title: string; items: 
   );
 }
 
-export function FooterNew({ siteName, logo = LOGO_LIGHT_DEFAULT, shell, categories, rta = false }: { siteName: string; logo?: string; shell: ShellConfig; categories: Cat[]; /** H17.13: show the RTA link (the Settings switch). */ rta?: boolean }) {
+export function FooterNew({ siteName, logo = LOGO_LIGHT_DEFAULT, shell, categories, rta = false, company }: { siteName: string; logo?: string; shell: ShellConfig; categories: Cat[]; /** H17.13: show the RTA link (the Settings switch). */ rta?: boolean; /** H25.4: the company line above the bottom bar; nothing without a name. */ company?: CompanyDetails }) {
   const paths = useUrlPaths();
   const t = useT();
   const f = shell.footer;
@@ -215,6 +217,7 @@ export function FooterNew({ siteName, logo = LOGO_LIGHT_DEFAULT, shell, categori
           </ul>
         </div>
       </div>
+      {company ? <CompanyBox details={company} compact /> : null}
       <div className="tkn-bar">
         <div className="tkn-wrap tkn-bar-row">
           <p className="tkn-copy">

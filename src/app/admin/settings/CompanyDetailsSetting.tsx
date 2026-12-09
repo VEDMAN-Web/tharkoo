@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Notice } from "@/components/admin/ui";
-import type { CompanyDetails } from "@/server/settings/company";
+import type { CompanyDetails } from "@/lib/company";
 import { saveCompanyDetailsAction } from "./company-actions";
 import { SettingItem } from "./_view/SettingItem";
 
@@ -15,7 +15,7 @@ const ROWS: { key: keyof CompanyDetails; label: string; placeholder: string; max
   { key: "email", label: "Company email (optional)", placeholder: "legal@example.com", max: 120, type: "email" },
 ];
 
-/** H25.4: admins. The company that runs the site, shown on the Terms, Privacy and Cookie pages and in one line on the home page. */
+/** H25.4: admins. The company that runs the site, shown on the Terms, Privacy and Cookie pages and in one line in the footer. */
 export function CompanyDetailsSetting({ initial }: { initial: CompanyDetails }) {
   const [values, setValues] = useState<CompanyDetails>(initial);
   const [busy, setBusy] = useState(false);
@@ -28,14 +28,14 @@ export function CompanyDetailsSetting({ initial }: { initial: CompanyDetails }) 
     setBusy(false);
     if (!result.ok) return setNotice({ kind: "error", text: result.message });
     setValues(result.details);
-    setNotice({ kind: "info", text: result.details.name ? "Saved. The home page and the Terms, Privacy and Cookie pages now show these details." : "Saved. No company details are shown on the site." });
+    setNotice({ kind: "info", text: result.details.name ? "Saved. The footer and the Terms, Privacy and Cookie pages now show these details." : "Saved. No company details are shown on the site." });
   }
 
   return (
     <SettingItem
       id="company-details-title"
       title="Company details"
-      help="The company that runs the site. Shown in a box on the Terms, Privacy and Cookie pages, and as one small line at the end of the home page. Leave the name empty to show nothing."
+      help="The company that runs the site. Shown in a box on the Terms, Privacy and Cookie pages, and as one small line in the footer of every page. Leave the name empty to show nothing."
     >
       {ROWS.map((row) => (
         <div className="adm-k-field" key={row.key}>

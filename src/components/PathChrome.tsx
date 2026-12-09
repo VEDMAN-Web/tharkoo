@@ -17,6 +17,7 @@ import { CookieBanner } from "./CookieBanner";
 import { GoogleAnalytics } from "./analytics/GoogleAnalytics";
 import { Footer } from "./Footer";
 import { FooterNew } from "./FooterNew";
+import type { CompanyDetails } from "@/lib/company";
 import { Header } from "./Header";
 import { HeaderNew } from "./HeaderNew";
 import { MainInner } from "./MainInner";
@@ -48,6 +49,8 @@ export type ChromeData = {
     analyticsId?: string;
     /** H17.13: show the small RTA link in the footer (the Settings switch; on by default). */
     rtaLabel?: boolean;
+    /** H25.4: the company line in the footer (Admin > Settings > Company details). */
+    company?: CompanyDetails;
   };
   content: Pick<SiteContent, "hero" | "header" | "socials" | "support" | "footer" | "age" | "cookies">;
   footerLinks: NavLink[];
@@ -96,7 +99,7 @@ export function PathChrome({ shell, paths, children }: { shell: ChromeData; path
         <div className="tkn" data-design="new">
           <HeaderNew siteName={siteName} logo={logos.light} shell={config} cities={cities} countries={countries} categories={categories} texts={texts} />
           <MainInner>{children}</MainInner>
-          <FooterNew siteName={siteName} logo={logos.light} shell={config} categories={categories} rta={site.rtaLabel !== false} />
+          <FooterNew siteName={siteName} logo={logos.light} shell={config} categories={categories} rta={site.rtaLabel !== false} company={site.company} />
           <SupportChat chat={config.chat} texts={texts} hours={content.support.hours || site.supportHours || ""} />
           <Suspense fallback={null}>
             <RechargeHost />

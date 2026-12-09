@@ -1,9 +1,9 @@
-import type { CompanyDetails } from "@/server/settings/company";
+import type { CompanyDetails } from "@/lib/company";
 import "./company-box.css";
 
 /**
  * H25.4: "Who runs Tharkoo", from Admin > Settings > Company details. Nothing when no name is set.
- * The legal pages (Terms, Privacy, Cookies) show the full box; the home page shows one small line (`compact`).
+ * The legal pages (Terms, Privacy, Cookies) show the full box; the footer of every page shows one small line (`compact`).
  */
 export function CompanyBox({ details, compact = false }: { details: CompanyDetails; compact?: boolean }) {
   if (!details.name) return null;
