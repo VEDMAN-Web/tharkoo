@@ -3,9 +3,9 @@ import "./city-page.css";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { countListings, getCategories, getCitiesFor, getCityBySlug, getCityLatest, getDistricts, getHomepageContent, getStatesFor, listingCountsByCategoryCity, pageOutOfRange } from "@/lib/queries";
+import { cityGuides, countListings, getCategories, getCitiesFor, getCityBySlug, getCityLatest, getDistricts, getHomepageContent, getStatesFor, listingCountsByCategoryCity, pageOutOfRange } from "@/lib/queries";
 import { isCityAlias } from "@/lib/seo/district-alias";
-import { citiesPath, joinPath, placePath, postAdPath, searchPath } from "@/lib/urls";
+import { blogPath, citiesPath, joinPath, placePath, postAdPath, searchPath } from "@/lib/urls";
 import { withUrlSeo } from "@/lib/seo/override";
 import { withSeoDefaults } from "@/lib/ui/meta-defaults";
 import { JsonLd, breadcrumbJsonLd } from "@/lib/jsonld";
@@ -65,8 +65,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const suffix = pageNo > 1 ? `?page=${pageNo}` : "";
   const meta = await withSeoDefaults(
     await withUrlSeo(path, {
-      title: `Areas in ${data.name} | Tharkoo`,
-      description: `Pick an area of ${data.name} to browse classifieds near you on Tharkoo. Every area lists its own ads and photos.`,
+      title: `${data.name}: meet new people and browse local ads | Tharkoo`,
+      description: `Meet new people in ${data.name} on Tharkoo. Browse local ads by area and category, and read practical guides to the city.`,
       path: `${path}${suffix}`,
       canonicalUrl: canonical(`${path}${suffix}`),
       // H18.2: a city hub is indexed only when the city has at least one REAL ad; the Indexing rules switch still turns it off.
@@ -94,6 +94,7 @@ export default async function CityAreasPage({ params, searchParams }: Props) {
     getStatesFor(country, [data.stateSlug, city]),
     getCitiesFor(country, [city]),
   ]);
+  const guides = await cityGuides(city, data.name);
   if (pageOutOfRange(sp.page, latest.pages)) notFound();
   const homeContent = await getHomepageContent();
 
@@ -227,6 +228,20 @@ export default async function CityAreasPage({ params, searchParams }: Props) {
               })}
             </ul>
           </section>
+          {guides.length > 0 ? (
+            <section data-tk="city-guides">
+              <h2>Guides for {data.name}</h2>
+              <ul className="tkn-city-guides">
+                {guides.map((post) => (
+                  <li key={post.slug}>
+                    <Link href={blogPath(paths, post.slug)} prefetch={false}>
+                      {post.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <section data-tk="city-areas-list">
             <h2>Areas in {data.name}</h2>
             {data.areas.length === 0 ? (

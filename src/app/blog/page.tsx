@@ -17,8 +17,8 @@ const PAGE_SIZE = 9;
 export async function generateMetadata() {
   const paths = await getPaths();
   return withUrlSeo(blogPath(paths), {
-    title: "Tharkoo Blog: tips for safe, clear classified ads | Tharkoo",
-    description: "Notes from Tharkoo on using classifieds, staying safe when you meet someone, and posting a clear ad.",
+    title: "Tharkoo Guides: meet people and make friends in India | Tharkoo",
+    description: "Practical guides to meeting new people, making friends and staying safe in Indian cities: hobby groups, events, volunteering and local tips.",
     path: blogPath(paths),
   });
 }

@@ -73,8 +73,8 @@ export const STATIC_PAGE_DEFAULTS = {
     description: "Every country and city on Tharkoo with the number of live ads. Pick a place to browse classifieds.",
   },
   blog: {
-    title: "Tharkoo Blog: tips for safe, clear classified ads | Tharkoo",
-    description: "Notes from Tharkoo on using classifieds, staying safe when you meet someone, and posting a clear ad.",
+    title: "Tharkoo Guides: meet people and make friends in India | Tharkoo",
+    description: "Practical guides to meeting new people, making friends and staying safe in Indian cities: hobby groups, events, volunteering and local tips.",
   },
   help: {
     title: "Help Center: posting, accounts and contacting people | Tharkoo",
