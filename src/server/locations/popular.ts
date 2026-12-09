@@ -84,12 +84,14 @@ export async function savePopularCountries(ctx: AdminCtx, slugs: string[] | null
     before: async () => ({ popular: nowSlugs.slice(0, 300) }),
     apply: async () => {
       if (rows.length > 0) {
+        const changedAt = new Date();
         // Straight to the collection: the write must never be dropped because a running process holds an older copy of the model.
         const result = await Location.collection.bulkWrite(
           rows.map((row) => ({
             updateOne: {
               filter: { _id: row._id },
-              update: wanted === null ? { $unset: { popular: "" } } : { $set: { popular: wanted.has(row.slug) } },
+              // H25.6: updatedAt too, so the in-memory place list sees the change (it reloads when the newest updatedAt moves).
+              update: wanted === null ? { $unset: { popular: "" }, $set: { updatedAt: changedAt } } : { $set: { popular: wanted.has(row.slug), updatedAt: changedAt } },
             },
           })) as never,
         );
