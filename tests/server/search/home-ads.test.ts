@@ -72,26 +72,32 @@ describe("composeHomeAds", () => {
 });
 
 describe("getHomeAds", () => {
-  it("returns the 8 newest ads when nothing is chosen", async () => {
+  // H25.7: the home page shows only the admin's chosen ads; new ads never fill it.
+  it("shows no ads when nothing is chosen (new ads do not fill the home page)", async () => {
     await seed(10);
-    const ads = await getHomeAds(8);
-    expect(ads).toHaveLength(8);
-    expect(ids(ads)[0]).toContain("ad-9-");
-    expect(ids(ads)[7]).toContain("ad-2-");
+    expect(await getHomeAds(8)).toHaveLength(0);
   });
 
-  it("shows the chosen ads first by order, then the newest, 8 in all", async () => {
+  it("shows only the chosen ads, in the admin's order", async () => {
     const made = await seed(10);
     await setHomeSelection({ listingId: String(made[0]._id), show: true, order: 2, actor: admin, requestId: "r1" });
     await setHomeSelection({ listingId: String(made[3]._id), show: true, order: 1, actor: admin, requestId: "r2" });
-    const ads = await getHomeAds(8);
-    expect(ads).toHaveLength(8);
-    expect(ids(ads).slice(0, 2)).toEqual([made[3].slug, made[0].slug]);
-    expect(new Set(ids(ads)).size).toBe(8);
-    expect(ids(ads)[2]).toContain("ad-9-");
+    expect(ids(await getHomeAds(8))).toEqual([made[3].slug, made[0].slug]);
   });
 
-  it("leaves out a chosen ad that is hidden or not active", async () => {
+  it("keeps a chosen ad after it expires, but not after it is removed", async () => {
+    const made = await seed(3);
+    await setHomeSelection({ listingId: String(made[0]._id), show: true, order: 1, actor: admin, requestId: "r1" });
+    await setHomeSelection({ listingId: String(made[1]._id), show: true, order: 2, actor: admin, requestId: "r2" });
+    await setHomeSelection({ listingId: String(made[2]._id), show: true, order: 3, actor: admin, requestId: "r3" });
+    await Listing.updateOne({ _id: made[0]._id }, { $set: { expiresAt: new Date(Date.now() - 60_000) } });
+    await Listing.updateOne({ _id: made[1]._id }, { $set: { status: "expired" } });
+    await Listing.updateOne({ _id: made[2]._id }, { $set: { status: "removed" } });
+    invalidateTags(["feed", "listings"]);
+    expect(ids(await getHomeAds(8))).toEqual([made[0].slug, made[1].slug]);
+  });
+
+  it("leaves out a chosen ad that is hidden", async () => {
     const made = await seed(3);
     await setHomeSelection({ listingId: String(made[0]._id), show: true, order: 0, actor: admin, requestId: "r1" });
     await Listing.updateOne({ _id: made[0]._id }, { $set: { feedHidden: true } });

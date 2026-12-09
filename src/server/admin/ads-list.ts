@@ -1,4 +1,5 @@
 import type { QueryFilter, Types } from "mongoose";
+import { HOME_AD_STATUSES } from "@/lib/home-ads";
 import { connectDb } from "@/lib/db";
 import { can } from "@/lib/admin/perms";
 import { JUNK_PATTERN_SOURCES, looksLikeJunk } from "@/lib/admin/ads-junk";
@@ -245,7 +246,7 @@ type Named = { _id: unknown; name?: string; displayName?: string };
 const nameOf = (list: Named[], id: unknown, key: "name" | "displayName" = "name") => list.find((item) => String(item._id) === String(id))?.[key] || "";
 
 async function homeSlots(): Promise<Map<string, number>> {
-  const chosen = await Listing.find({ homeShow: true, status: "active" }).sort({ homeOrder: 1, updatedAt: -1 }).limit(HOME_SLOTS).select("_id").lean<{ _id: Types.ObjectId }[]>();
+  const chosen = await Listing.find({ homeShow: true, status: { $in: [...HOME_AD_STATUSES] } }).sort({ homeOrder: 1, updatedAt: -1 }).limit(HOME_SLOTS).select("_id").lean<{ _id: Types.ObjectId }[]>();
   return new Map(chosen.map((row, index) => [String(row._id), index + 1]));
 }
 
