@@ -3,6 +3,7 @@ import { Category, Listing, Location } from "@/server/models";
 import { connectDb } from "@/lib/db";
 
 interface PublishedListing {
+  _id?: unknown;
   slug?: string | null;
   status?: string | null;
   title?: string | null;
@@ -70,12 +71,17 @@ async function retireSampleAds(listing: PublishedListing) {
   }
 }
 
-/** H16.4: an ad that goes live, changes or ends is sent to the search engines (IndexNow, only when INDEXNOW_KEY is set). The ad page address comes from the first path. */
-async function pingIndexNow(listing: PublishedListing) {
+/**
+ * H16.4 / H25.8: an ad that goes live or changes is sent to the search engines (IndexNow, only when INDEXNOW_KEY is set): its own
+ * address and the indexable category, city and area pages it fills (see indexnow/hubs.ts).
+ */
+async function pingIndexNow(listing: PublishedListing, categorySlug?: string | null) {
   if (!listing.slug) return;
   try {
-    const { queueIndexNow } = await import("@/server/indexnow/ping");
-    queueIndexNow([`/ad/${listing.slug}/`]);
+    const { announceLiveAd } = await import("@/server/indexnow/hubs");
+    // Fields one by one: a Mongoose document does not spread its fields.
+    const { _id, slug, title, code, status, categoryId, cityId, districtId } = listing;
+    await announceLiveAd({ _id, slug, title, code, status, categoryId, cityId, districtId }, categorySlug);
   } catch (error) {
     console.error("IndexNow could not be queued", error instanceof Error ? error.message : error);
   }
@@ -88,7 +94,7 @@ async function pingIndexNow(listing: PublishedListing) {
 export async function revalidateListingPages(listing: PublishedListing, categorySlug?: string | null) {
   await connectDb();
   await retireSampleAds(listing);
-  await pingIndexNow(listing);
+  await pingIndexNow(listing, categorySlug);
   try {
     const { purgeNext, refreshPublicCache } = await import("@/lib/cache");
     await refreshPublicCache("listing pages");

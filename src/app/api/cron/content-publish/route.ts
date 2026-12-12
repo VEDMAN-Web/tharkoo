@@ -1,4 +1,5 @@
 import { finalizeDue } from "@/server/content/studio/workflow";
+import { announceRecentPages } from "@/server/indexnow/hubs";
 import { handle, parseInput, requestIdFrom, success } from "@/server/http";
 import { assertCronAuth } from "@/server/shared/cron-auth";
 import { cronBodySchema } from "@/server/shared/schemas/common";
@@ -23,7 +24,15 @@ async function dispatch(request: Request) {
   assertCronAuth(request);
   parseInput(cronBodySchema, await readBody(request));
   const done = await finalizeDue(requestId);
-  return Response.json(success({ contentPublished: done.published, contentSkipped: done.skipped }, requestId), { status: 200, headers: { "x-request-id": requestId } });
+  // H25.8: the daily catch-up: yesterday's new ads, the pages they fill and new categories go to the search engines in one batch.
+  const announced = await announceRecentPages().catch((error: unknown) => {
+    console.error("indexnow.catch_up_failed", error instanceof Error ? error.message : error);
+    return { urls: 0, sent: false };
+  });
+  return Response.json(success({ contentPublished: done.published, contentSkipped: done.skipped, pagesAnnounced: announced.urls, announceSent: announced.sent }, requestId), {
+    status: 200,
+    headers: { "x-request-id": requestId },
+  });
 }
 
 export const POST = handle(dispatch);
