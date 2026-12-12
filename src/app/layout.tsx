@@ -5,6 +5,7 @@ import { Plus_Jakarta_Sans } from "next/font/google";
 import { canonical } from "@/lib/seo";
 import { RTA_LABEL_VALUE } from "@/server/settings/rta-label";
 import { siteUrl } from "@/lib/utils";
+import { getSite } from "@/lib/queries";
 import "./globals.css";
 import "../styles/motion.css";
 
@@ -24,7 +25,7 @@ export const viewport: Viewport = {
   colorScheme: "light",
 };
 
-export const metadata: Metadata = {
+const baseMetadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: "Tharkoo, premium classifieds in India", template: "%s" },
   description: "Premium classifieds across India. Verified people and trusted listings in your city.",
@@ -46,21 +47,25 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", images: [canonical("/brand/og-default.png")] },
 };
 
+/** H17.13 / H25.9: the RTA label is a RATING meta tag, unless an admin turned it off in Settings. Sections that hold no ads (guides, help, legal) clear it in their own layout. */
+export async function generateMetadata(): Promise<Metadata> {
+  if (!process.env.MONGODB_URI) {
+    const { connection } = await import("next/server");
+    await connection();
+  }
+  const site = (await getSite().catch(() => null)) as { rtaLabel?: boolean } | null;
+  const rtaOn = site?.rtaLabel !== false;
+  return { ...baseMetadata, other: { ...baseMetadata.other, ...(rtaOn ? { RATING: RTA_LABEL_VALUE } : {}) } };
+}
+
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   if (!process.env.MONGODB_URI) {
     const { connection } = await import("next/server");
     await connection();
   }
   const shell = await loadShell();
-  // H17.13: the RTA label, a RATING meta tag in the head of every page, unless an admin turned it off in Settings.
-  const rtaOn = (shell.site as { rtaLabel?: boolean } | null)?.rtaLabel !== false;
   return (
     <html lang="en-IN" className={`${display.variable} ${sans.variable} ${jakarta.variable}`}>
-      {rtaOn ? (
-        <head>
-          <meta name="RATING" content={RTA_LABEL_VALUE} />
-        </head>
-      ) : null}
       <body className="bg-bg text-text font-sans antialiased">
         <a href="#main" className="skip-link">
           Skip to content
