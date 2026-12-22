@@ -4,7 +4,18 @@ import { api, friendlyError } from "@/lib/ui/api";
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
 export const PHOTO_RULE_NOTE = "Use a JPG, PNG or WebP photo. Any size: a big photo is made smaller for you.";
-export const PHOTO_BAD_TYPE = "Use a JPG, PNG or WebP photo.";
+export const PHOTO_BAD_TYPE = "Use a JPG, PNG, WebP or HEIC photo.";
+/** H25.10: phone photos saved as HEIC or HEIF (many Samsung and iPhone cameras). They are sent as they are and stored as JPG. */
+export const HEIC_TYPES = ["image/heic", "image/heif"];
+export const HEIC_TOO_BIG = "This photo is too big (max 8 MB). Take a screenshot of it and add that instead.";
+const NAME_TYPES: [RegExp, string][] = [[/\.jpe?g$/i, "image/jpeg"], [/\.png$/i, "image/png"], [/\.webp$/i, "image/webp"], [/\.heic$/i, "image/heic"], [/\.heif$/i, "image/heif"]];
+
+/** The photo's type. Some phones give none: then the file name tells. */
+export function photoType(file: File): string {
+  const type = (file.type || "").toLowerCase();
+  if (type) return type;
+  return NAME_TYPES.find(([pattern]) => pattern.test(file.name))?.[1] ?? "";
+}
 export const UPLOAD_FAILED = "Upload failed, tap to retry.";
 export const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 export const VIDEO_MAX_BYTES = 100 * 1024 * 1024;
@@ -28,7 +39,8 @@ type Signed = {
 
 /** Checks a photo before anything is sent. Returns the note to show, or null when it is fine. The size is not checked: a big photo is made smaller before it is sent (H13.1 part 2). */
 export function checkPhoto(file: File): string | null {
-  return PHOTO_TYPES.includes(file.type) ? null : PHOTO_BAD_TYPE;
+  const type = photoType(file);
+  return PHOTO_TYPES.includes(type) || HEIC_TYPES.includes(type) ? null : PHOTO_BAD_TYPE;
 }
 
 /** Reads the clip length in the browser. NaN when the browser cannot read the file. */
@@ -96,10 +108,15 @@ export async function uploadMedia(options: {
   const { listingId, kind, onProgress } = options;
   let file = options.file;
   // H13.1 part 2: a photo of any size is accepted. It is made smaller when it is over the limit or over 2560 px; a photo that fits is sent as it is.
-  if (kind === "image") {
+  if (kind === "image" && !file.type && photoType(file)) file = new File([file], file.name, { type: photoType(file), lastModified: file.lastModified });
+  // H25.10: most browsers cannot draw a HEIC photo, so it is not made smaller here; it must fit the limit as it is.
+  if (kind === "image" && HEIC_TYPES.includes(file.type)) {
+    if (file.size > PHOTO_MAX_BYTES) return { ok: false, error: HEIC_TOO_BIG };
+  } else if (kind === "image") {
     const shrunk = await shrinkPhoto(file, PHOTO_MAX_BYTES);
-    if (!shrunk.ok) return { ok: false, error: shrunk.error };
-    file = shrunk.file;
+    // H25.10: when this phone cannot make the photo smaller, a photo that is already under the limit is sent as it is; the server makes the small copies.
+    if (!shrunk.ok && file.size > PHOTO_MAX_BYTES) return { ok: false, error: shrunk.error };
+    if (shrunk.ok) file = shrunk.file;
   }
   const signed = await api<Signed>("/api/media/sign", {
     method: "POST",

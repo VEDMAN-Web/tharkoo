@@ -81,7 +81,7 @@ test.describe("H7.100: posting works end to end", () => {
     await page.locator("[data-tk=photo-input]").setInputFiles({ name: "huge.png", mimeType: "image/png", buffer: Buffer.alloc(9 * MB) });
     await expect(page.locator('[data-tk=photo-tile][data-state="failed"] [data-tk=media-reason]')).toHaveText("This photo could not be read. Try another photo or take a screenshot of it.");
     await page.locator("[data-tk=photo-input]").setInputFiles({ name: "pic.gif", mimeType: "image/gif", buffer: PNG });
-    await expect(page.locator('[data-tk=photo-tile][data-state="failed"] [data-tk=media-reason]').last()).toHaveText("Use a JPG, PNG or WebP photo.");
+    await expect(page.locator('[data-tk=photo-tile][data-state="failed"] [data-tk=media-reason]').last()).toHaveText("Use a JPG, PNG, WebP or HEIC photo.");
 
     const bigFile = join(tmpdir(), `tharkoo-big-${Date.now()}.mp4`);
     writeFileSync(bigFile, Buffer.alloc(120 * MB));

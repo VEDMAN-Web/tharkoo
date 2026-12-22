@@ -66,6 +66,8 @@ export async function shrinkPhoto(file: File, limitBytes: number, deps: ShrinkDe
 /** The browser's own decoding and canvas. The picture is read once and drawn for each try. */
 export function browserDeps(file: File): ShrinkDeps {
   let bitmap: ImageBitmap | null = null;
+  let image: HTMLImageElement | null = null;
+  let objectUrl = "";
   return {
     async read() {
       try {
@@ -73,11 +75,21 @@ export function browserDeps(file: File): ShrinkDeps {
         bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
         return { width: bitmap.width, height: bitmap.height };
       } catch {
-        return null;
+        // H25.10: some phones (low memory, big camera photos, older browsers) cannot make a bitmap. The plain <img> decoder still can.
+        try {
+          objectUrl = URL.createObjectURL(file);
+          image = new Image();
+          image.src = objectUrl;
+          await image.decode();
+          return image.naturalWidth >= 1 ? { width: image.naturalWidth, height: image.naturalHeight } : null;
+        } catch {
+          return null;
+        }
       }
     },
     async encode(width, height, type, quality) {
-      if (!bitmap) return null;
+      const source = bitmap ?? image;
+      if (!source) return null;
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
@@ -89,12 +101,15 @@ export function browserDeps(file: File): ShrinkDeps {
         context.fillRect(0, 0, width, height);
       }
       context.imageSmoothingQuality = "high";
-      context.drawImage(bitmap, 0, 0, width, height);
+      context.drawImage(source, 0, 0, width, height);
       return new Promise<Blob | null>((resolve) => canvas.toBlob((blob) => resolve(blob), type, quality));
     },
     close() {
       bitmap?.close();
       bitmap = null;
+      image = null;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = "";
     },
   };
 }

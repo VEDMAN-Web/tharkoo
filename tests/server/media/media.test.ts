@@ -161,6 +161,29 @@ describe("media routes", () => {
     expect((await dataOf(anon)).error?.code).toBe("UNAUTHORIZED");
   });
 
+  it("H25.10: signs a HEIC phone photo so Cloudinary stores it as JPG, and completes it as a JPG", async () => {
+    const owner = await account("heic@example.com");
+    const listingId = await listingFor(owner.id);
+    const signed = await dataOf(await call("POST", "sign", { listingId, contentType: "image/heic", byteSize: 2400, kind: "image" }, owner.cookie));
+    expect(signed.ok).toBe(true);
+    const params = signed.data?.params as Record<string, string | number>;
+    expect(params.format).toBe("jpg");
+    expect(signed.data?.signature).toBe(signUploadParams(params, secret));
+    const mediaId = String(signed.data?.mediaId);
+    const stored = await MediaAsset.findById(mediaId);
+    cloud.remote.set(stored!.objectKey, { bytes: 2400, format: "jpg" });
+    const done = await dataOf(await call("POST", "complete", { mediaId }, owner.cookie));
+    expect(done.ok).toBe(true);
+    expect((await MediaAsset.findById(mediaId))?.contentType).toBe("image/jpeg");
+  });
+
+  it("H25.10: a JPG photo is not given a format change", async () => {
+    const owner = await account("jpg-format@example.com");
+    const listingId = await listingFor(owner.id);
+    const signed = await dataOf(await call("POST", "sign", { listingId, contentType: "image/jpeg", byteSize: 1200, kind: "image" }, owner.cookie));
+    expect((signed.data?.params as Record<string, unknown>).format).toBeUndefined();
+  });
+
   it("records the asset for the owner and refuses another user", async () => {
     const owner = await account("ada@example.com");
     const other = await account("bea@example.com");

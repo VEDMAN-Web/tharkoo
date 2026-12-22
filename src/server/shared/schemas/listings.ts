@@ -72,7 +72,7 @@ export const contactRevealBodySchema = z.object({
 
 export const mediaSignBodySchema = z.object({
   listingId: idSchema.optional(),
-  contentType: z.enum(["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime"]),
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "video/mp4", "video/webm", "video/quicktime"]),
   byteSize: z.number().int().positive().max(100 * 1024 * 1024),
   kind: z.enum(["image", "video", "id_document"]),
 }).superRefine((body, context) => {

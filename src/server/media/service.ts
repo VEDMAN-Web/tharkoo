@@ -15,6 +15,8 @@ import { signUploadParams } from "@/server/media/sign";
 import { videoSeconds } from "@/server/media/duration";
 
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp"]);
+/** H25.10: ad photos in HEIC or HEIF (phone cameras). Cloudinary stores them as JPG, so the rest of the site only ever sees a JPG. */
+const HEIC = new Set(["image/heic", "image/heif"]);
 const FORMAT_MIME: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
 const audit = new AuditRepository();
 let scannerOverride: CsamScanner | null = null;
@@ -189,7 +191,9 @@ export async function signMedia(
   const env = optionalCloudinary();
   await connectDb();
   if (input.kind === "video") await assertVideoAllowed(userId, input);
-  else if (!ALLOWED.has(input.contentType) || input.byteSize > MAX_BYTES) {
+  else if (input.kind === "image" && HEIC.has(input.contentType) && !env) {
+    throw new PolicyViolationError("Use a JPG, PNG or WebP photo");
+  } else if (!(ALLOWED.has(input.contentType) || (input.kind === "image" && HEIC.has(input.contentType))) || input.byteSize > MAX_BYTES) {
     throw new PolicyViolationError("Only jpeg, png, and webp photos up to 8 MB are allowed");
   }
   const listingId = input.kind === "id_document" ? undefined : input.listingId;
@@ -241,7 +245,10 @@ export async function signMedia(
     ...(transformation ? { transformation } : {}),
   };
   if (input.kind === "id_document") params.type = "authenticated";
-  else if (input.kind === "image") params.eager = EAGER;
+  else if (input.kind === "image") {
+    params.eager = EAGER;
+    if (HEIC.has(input.contentType)) params.format = "jpg";
+  }
   else {
     params.eager = AD_VIDEO_EAGER;
     params.eager_async = "true";

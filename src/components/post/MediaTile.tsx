@@ -79,7 +79,7 @@ export function MediaTile(props: MediaTileProps) {
         {state !== "live" && !uploading && !failed ? <span className="tkp-media-state" data-tk="photo-state">{t(STATE_KEY[state])}</span> : null}
         {uploading ? (
           <div className="tkp-media-progress tkph-progress" data-tk="upload-progress" role="status">
-            {t("post.tile.progress", { percent: Math.round(progress * 100) })}
+            {progress >= 1 ? t("post.tile.finishing") : t("post.tile.progress", { percent: Math.round(progress * 100) })}
             <div aria-hidden className="tkp-media-bar"><i style={{ width: `${Math.round(progress * 100)}%` }} /></div>
           </div>
         ) : null}
