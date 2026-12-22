@@ -473,6 +473,7 @@ export const TEXT_DEFAULTS = {
   "post.photo.back": "Back",
   "post.photo.next": "Continue",
   "post.tile.uploading": "Uploading",
+  "post.tile.finishing": "Almost done, saving…",
   "post.tile.live": "Live",
   "post.tile.checking": "Being checked",
   "post.tile.refused": "Refused",
