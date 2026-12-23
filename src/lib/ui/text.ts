@@ -1117,6 +1117,7 @@ export const TEXT_DEFAULTS = {
   "post.v2.rev.agree": "I agree to the",
   "post.v2.rev.agreeAnd": "and the",
   "post.v2.rev.adult": "I am 18 or over, the details are true, and I own the rights to my photos.",
+  "post.v2.rev.blogNote": "Our team may feature your ad on the Tharkoo blog.",
   "post.v2.rev.publish": "Publish ad",
   "post.v2.rev.publishWith": "Publish with {plan} \u00b7 {count} credits",
   "post.v2.rev.buyContinue": "Buy credits to continue",

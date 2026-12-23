@@ -1,3 +1,4 @@
+import { runAdStories } from "@/server/content/ad-stories/run";
 import { finalizeDue } from "@/server/content/studio/workflow";
 import { announceRecentPages } from "@/server/indexnow/hubs";
 import { handle, parseInput, requestIdFrom, success } from "@/server/http";
@@ -24,12 +25,17 @@ async function dispatch(request: Request) {
   assertCronAuth(request);
   parseInput(cronBodySchema, await readBody(request));
   const done = await finalizeDue(requestId);
+  // H26.1: blog drafts from new ads (only when switched on), and posts whose ad ended go back to draft.
+  const stories = await runAdStories(requestId).catch((error: unknown) => {
+    console.error("ad_stories.failed", error instanceof Error ? error.message : error);
+    return { drafted: 0, closed: 0 };
+  });
   // H25.8: the daily catch-up: yesterday's new ads, the pages they fill and new categories go to the search engines in one batch.
   const announced = await announceRecentPages().catch((error: unknown) => {
     console.error("indexnow.catch_up_failed", error instanceof Error ? error.message : error);
     return { urls: 0, sent: false };
   });
-  return Response.json(success({ contentPublished: done.published, contentSkipped: done.skipped, pagesAnnounced: announced.urls, announceSent: announced.sent }, requestId), {
+  return Response.json(success({ contentPublished: done.published, contentSkipped: done.skipped, storiesDrafted: stories.drafted, storiesClosed: stories.closed, pagesAnnounced: announced.urls, announceSent: announced.sent }, requestId), {
     status: 200,
     headers: { "x-request-id": requestId },
   });

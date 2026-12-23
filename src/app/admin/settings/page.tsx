@@ -22,6 +22,8 @@ import { GoogleAnalyticsSetting } from "./GoogleAnalyticsSetting";
 import { RtaLabelSwitch } from "./RtaLabelSwitch";
 import { ViewsClicksSetting } from "./ViewsClicksSetting";
 import { IdCheckSwitch } from "./IdCheckSwitch";
+import { AdStoriesSwitch } from "./AdStoriesSwitch";
+import { readAdStories } from "@/server/content/ad-stories/setting";
 import { LogoSettings } from "./LogoSettings";
 import { NewDesignSwitch } from "./NewDesignSwitch";
 import { SettingsView } from "./_view/SettingsView";
@@ -50,7 +52,7 @@ export default async function Page() {
   }
   const isSuperadmin = roles.includes("superadmin");
   const isAdmin = isAdminRole(roles);
-  const [data, codeOnly, idCheck, watermark, logos, away, newDesign, analyticsId, rtaLabel, viewsSettings, company] = await Promise.all([
+  const [data, codeOnly, idCheck, watermark, logos, away, newDesign, analyticsId, rtaLabel, viewsSettings, company, adStories] = await Promise.all([
     readSettingsData(),
     isSuperadmin ? codeOnlyLoginEnabled() : Promise.resolve(false),
     isSuperadmin ? idCheckRequired() : Promise.resolve(false),
@@ -62,6 +64,7 @@ export default async function Page() {
     isAdmin ? readRtaLabel() : Promise.resolve(null),
     isAdmin ? readViewsSettings() : Promise.resolve(null),
     isAdmin ? readCompanyDetails() : Promise.resolve(null),
+    isAdmin ? readAdStories() : Promise.resolve(null),
   ]);
   const signIn = isSuperadmin ? (
     <>
@@ -78,6 +81,7 @@ export default async function Page() {
       {away ? <AwayHoursSetting initial={away} /> : null}
       {analyticsId !== null ? <GoogleAnalyticsSetting initial={analyticsId} /> : null}
       {rtaLabel !== null ? <RtaLabelSwitch initial={rtaLabel} /> : null}
+      {adStories ? <AdStoriesSwitch initial={adStories.on} /> : null}
       {viewsSettings ? <ViewsClicksSetting initial={{ on: viewsSettings.on, intervalMin: viewsSettings.intervalMin, startedAt: viewsSettings.startedAt }} /> : null}
     </>
   );
