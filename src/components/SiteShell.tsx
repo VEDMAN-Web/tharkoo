@@ -96,7 +96,7 @@ function chromeData(shell: Shell, signIn: ChromeData["signIn"]): ChromeData {
       logos: siteLogos(site),
       analyticsId: cleanGaId(site.googleAnalyticsId),
       rtaLabel: site.rtaLabel !== false,
-      company: companyFromSite(site),
+      company: { ...companyFromSite(site), email: "" }, // H25.11: never sent to the browser
     },
     content: { hero, header, socials, support, footer, age, cookies },
     footerLinks: plain(navLinks(site.footerLinks)),
