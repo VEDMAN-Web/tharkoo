@@ -69,6 +69,7 @@
 .tkn .tkp-shell .tkr-cost small { font-size: 13px; color: #6b4a8a; }
 .tkn .tkp-shell .tkr-total { padding-top: 10px; border-top: 1px solid #ead8f0; font-weight: 800; color: #110520 !important; }
 .tkn .tkp-shell .tkr-ticks { display: flex; flex-direction: column; gap: 12px; }
+.tkn .tkp-shell .tkr-blog-note { margin: 0; font-size: 14px; line-height: 1.45; color: #4a2870; }
 
 /* The earnings panel and the list preview. */
 .tkn .tkp-shell .tkr-earn { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 16px; background: #fff; border: 1.5px solid #ead8f0; }

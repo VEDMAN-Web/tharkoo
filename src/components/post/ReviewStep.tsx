@@ -23,6 +23,8 @@ type Props = {
   /** Shown under the video calls row when the ad-credit balance is too low for the total. */
   low?: { title: string; body: string; onBuy: () => void } | null;
   note: string;
+  /** H26.1: tells the seller that the ad may be featured on the blog. Shown only while that switch is on. */
+  blogNote?: boolean;
   terms: boolean;
   /** The 18+ tick is asked only until the account has accepted it once. */
   showAdult: boolean;
@@ -105,6 +107,7 @@ export function ReviewStep(props: Props) {
             {props.adultError ? <span className="tk-error" data-tk="field-error">{props.adultError}</span> : null}
           </div>
         ) : null}
+        {props.blogNote ? <p className="tkr-blog-note" data-tk="blog-note">{t("post.v2.rev.blogNote")}</p> : null}
       </div>
     </div>
   );

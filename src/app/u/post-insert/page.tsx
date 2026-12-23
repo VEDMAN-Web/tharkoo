@@ -12,6 +12,7 @@ import { userFromToken } from "@/server/auth/service";
 import { SESSION_COOKIE } from "@/server/auth/http";
 import { newDesignOn } from "@/server/site-links/new-design";
 import { getPaths } from "@/server/urls/service";
+import { readAdStories } from "@/server/content/ad-stories/setting";
 import { idCheckRequired, idCheckScreen } from "@/server/settings/id-check";
 import { IdCheckFirst } from "@/components/post/IdCheckFirst";
 import { PostLogoProvider, PostShell } from "@/components/post/PostShell";
@@ -86,8 +87,9 @@ export default async function PostInsertPage({
       icon: (row as { icon?: string }).icon ?? "",
     })),
   );
+  const blogNote = (await readAdStories()).on;
   const cities = plain(cityRows.map((row) => ({ id: row.id, name: row.name, slug: row.slug, stateSlug: row.stateSlug })).sort((a, b) => a.name.localeCompare(b.name)));
   const home = (session.user.seller?.city ?? "").trim().toLowerCase();
   const defaultCityId = home ? (cities.find((item) => item.slug.toLowerCase() === home || item.name.toLowerCase() === home)?.id ?? "") : "";
-  return <UiTextProvider texts={texts} shared={shared}><PostLogoProvider src={logo}><PostWizard copy={copy} requireIdCheck={requireIdCheck} newDesign={newDesign} initialCategories={categories} initialCities={cities} defaultCityId={defaultCityId} defaultName={session.user.seller?.name || firstName(session.user.displayName)} accountName={session.user.displayName ?? ""} accountPhoto={session.user.avatarUrl ?? null} adultAccepted={Boolean(session.user.attestedAdultAt)} maskedEmail={maskEmail(session.user.email)} about={about} /></PostLogoProvider></UiTextProvider>;
+  return <UiTextProvider texts={texts} shared={shared}><PostLogoProvider src={logo}><PostWizard copy={copy} requireIdCheck={requireIdCheck} newDesign={newDesign} initialCategories={categories} initialCities={cities} defaultCityId={defaultCityId} defaultName={session.user.seller?.name || firstName(session.user.displayName)} accountName={session.user.displayName ?? ""} accountPhoto={session.user.avatarUrl ?? null} adultAccepted={Boolean(session.user.attestedAdultAt)} maskedEmail={maskEmail(session.user.email)} about={about} blogNote={blogNote} /></PostLogoProvider></UiTextProvider>;
 }

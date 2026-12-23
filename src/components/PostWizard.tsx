@@ -76,8 +76,11 @@ export function PostWizard({
   accountPhoto = null,
   adultAccepted = false,
   about = null,
+  blogNote = false,
 }: {
   copy?: PostCopy;
+  /** H26.1: "blog drafts from ads" is on, so the review step says so. */
+  blogNote?: boolean;
   requireIdCheck?: boolean;
   /** H7.5: the New design switch. On shows the five-step form with the live preview. Off keeps the three-step form. */
   newDesign?: boolean;
@@ -1231,6 +1234,7 @@ export function PostWizard({
                   low={low}
                   listInline={listPreview("inline")}
                   earnInline={<EarnPanel state={earnState} earn={earn} />}
+                  blogNote={blogNote}
                   terms={terms}
                   showAdult={!adultAccepted}
                   adult={adult}
