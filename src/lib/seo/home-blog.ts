@@ -1,4 +1,5 @@
 import { canonical } from "@/lib/seo";
+import { plainText, tidyHeadings } from "@/lib/content/article-blocks";
 import { websiteNode } from "@/lib/seo/schema";
 
 type Node = Record<string, unknown>;
@@ -19,7 +20,7 @@ function cutAtWord(text: string, max: number): string {
 
 export function blogDescription(body: string): string {
   // H23.2: an in-text link [words](/path/) reads as its words; a "## " heading line is not part of the description.
-  const flat = body.replace(/^## .*$/gm, "").replace(/\[([^\]]+)\]\(\/[^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
+  const flat = plainText(tidyHeadings(body)).replace(/^(## .*|\|.*\|)$/gm, "").replace(/^\s*[-•]\s+/gm, "").replace(/\s+/g, " ").trim();
   const sentences = flat.split(/(?<=[.!?])\s+/).filter(Boolean);
   let out = "";
   for (const sentence of sentences) {

@@ -1,5 +1,8 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { getBlogPosts } from "@/lib/queries";
+import { canonical } from "@/lib/seo";
+import { pagedText, withPagination } from "@/lib/seo/pagination";
 import { JsonLd } from "@/lib/jsonld";
 import { blogIndexJsonLd } from "@/lib/seo/home-blog";
 import { Container } from "@/components/ui/Container";
@@ -14,16 +17,25 @@ export const revalidate = 300;
 
 const PAGE_SIZE = 9;
 
-export async function generateMetadata() {
-  const paths = await getPaths();
-  return withUrlSeo(blogPath(paths), {
-    title: "Tharkoo Guides: meet people and make friends in India | Tharkoo",
+type BlogQuery = Promise<{ category?: string; page?: string }>;
+
+/** H27.1: page 2 and later of the full list are pages of their own for search engines. A category view still points to the list. */
+export async function generateMetadata({ searchParams }: { searchParams: BlogQuery }): Promise<Metadata> {
+  const [paths, { category = "", page: pageParam = "1" }] = await Promise.all([getPaths(), searchParams]);
+  const root = blogPath(paths);
+  const pages = category ? 1 : Math.max(1, Math.ceil((await getBlogPosts()).length / PAGE_SIZE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(pageParam)) || 1));
+  const meta = await withUrlSeo(root, {
+    title: pagedText("Tharkoo Guides: meet people and make friends in India | Tharkoo", page),
     description: "Practical guides to meeting new people, making friends and staying safe in Indian cities: hobby groups, events, volunteering and local tips.",
-    path: blogPath(paths),
+    path: page > 1 ? `${root}?page=${page}` : root,
+    ...(page > 1 ? { canonicalUrl: canonical(`${root}?page=${page}`) } : {}),
   });
+  const paged = withPagination(meta, root, page, pages);
+  return { ...paged, alternates: { ...paged.alternates, types: { "application/rss+xml": canonical("/feed.xml") } } };
 }
 
-export default async function Blog({ searchParams }: { searchParams: Promise<{ category?: string; page?: string }> }) {
+export default async function Blog({ searchParams }: { searchParams: BlogQuery }) {
   const [{ category = "", page: pageParam = "1" }, posts, paths, newDesign] = await Promise.all([searchParams, getBlogPosts(), getPaths(), newDesignOn()]);
   if (newDesign) {
     const categories = [...new Set(posts.map((post) => post.category || "").filter(Boolean))];

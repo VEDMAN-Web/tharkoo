@@ -1,3 +1,5 @@
+import { tidyHeadings } from "@/lib/content/article-blocks";
+
 export type LegalSection = { id: string; heading?: string; paragraphs: string[] };
 
 const PLACEHOLDER_MARK = "[placeholder";
@@ -17,7 +19,7 @@ export function stripDevNotes(text: string): string {
 
 export function bodyParagraphs(body: string | null | undefined): string[] {
   if (!body) return [];
-  return body
+  return tidyHeadings(body)
     .split(/\r?\n\s*\r?\n/)
     .map((block) => stripDevNotes(block.trim()))
     .filter(Boolean);

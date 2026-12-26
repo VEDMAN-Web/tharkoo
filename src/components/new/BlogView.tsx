@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageBand } from "./PageParts";
 import "./new-design.css";
+import { plainText } from "@/lib/content/article-blocks";
 import { bodyParagraphs, readingMinutes } from "./legal-copy";
 import type { BlogCoverData } from "./blog-cover-data";
 
@@ -17,7 +18,7 @@ export type BlogPostCard = {
 type Card = { href: string; title: string; date: string; minutes: number; excerpt: string; category: string; cover: BlogCoverData | null };
 
 function excerptOf(body: string): string {
-  const first = bodyParagraphs(body).find((paragraph) => !paragraph.startsWith("## ")) || "";
+  const first = plainText(bodyParagraphs(body).find((paragraph) => !paragraph.startsWith("## ")) || "");
   return first.length > 160 ? `${first.slice(0, 157).replace(/\s+\S*$/, "")}…` : first;
 }
 

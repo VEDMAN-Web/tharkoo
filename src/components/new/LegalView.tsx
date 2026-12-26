@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { ArticleText } from "./ArticleText";
 import { PageBand } from "./PageParts";
 import type { LegalSection } from "./legal-copy";
 
@@ -18,6 +19,7 @@ export function LegalView({
   askLabel,
   cover,
   body,
+  more,
 }: {
   crumbs: LegalCrumb[];
   title: string;
@@ -32,6 +34,8 @@ export function LegalView({
   cover?: ReactNode;
   /** H17.14: ready-made content (the approved legal text) drawn instead of the sections. */
   body?: ReactNode;
+  /** H27.1: shown under the text, such as "Keep reading". */
+  more?: ReactNode;
 }) {
   const withHeadings = sections.filter((section) => section.heading);
   return (
@@ -68,11 +72,10 @@ export function LegalView({
           {body ?? sections.map((section) => (
             <section key={section.id} id={section.id === "intro" ? undefined : section.id}>
               {section.heading ? <h2>{section.heading}</h2> : null}
-              {section.paragraphs.map((paragraph, index) => (
-                <p key={`${section.id}-${index}`}>{withLinks(paragraph)}</p>
-              ))}
+              <ArticleText paragraphs={section.paragraphs} />
             </section>
           ))}
+          {more}
           <div className="tkp-ask">
             <span>{askLabel}</span>
             <Link className="tkp-btn" href={askHref}>
@@ -84,24 +87,3 @@ export function LegalView({
     </>
   );
 }
-
-/** H23.2: an article paragraph may link inside the site with [words](/path/). Only site paths become links; anything else stays text. */
-const LINK = /\[([^\]]{1,120})\]\((\/[a-z0-9\-/]*)\)/g;
-
-export function withLinks(paragraph: string): ReactNode[] {
-  const out: ReactNode[] = [];
-  let last = 0;
-  for (const match of paragraph.matchAll(LINK)) {
-    const at = match.index ?? 0;
-    if (at > last) out.push(paragraph.slice(last, at));
-    out.push(
-      <Link key={at} href={match[2]} prefetch={false}>
-        {match[1]}
-      </Link>,
-    );
-    last = at + match[0].length;
-  }
-  if (last < paragraph.length) out.push(paragraph.slice(last));
-  return out;
-}
-

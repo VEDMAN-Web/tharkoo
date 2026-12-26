@@ -1,5 +1,18 @@
 .h714-g4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:22px; }
 .h714-g3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px; }
+.h714-art .h714-help-text { font-size:16px; line-height:1.75; color:#2D1248; max-width:none; }
+.h714-art .h714-help-text :is(p, ul, ol) { margin:0 0 14px; }
+.h714-art .h714-help-text :is(ul, ol) { padding-left:24px; }
+.h714-art .h714-help-text ul { list-style:disc; }
+.h714-art .h714-help-text ol { list-style:decimal; }
+.h714-art .h714-help-text li { margin-bottom:6px; padding-left:4px; }
+.h714-art .h714-help-text h2 { margin:26px 0 10px; font-size:21px; font-weight:700; letter-spacing:-.02em; color:#110520; }
+.h714-art .h714-help-text .tkp-table { overflow-x:auto; margin:0 0 14px; border:1px solid #EAD8F0; border-radius:14px; }
+.h714-art .h714-help-text table { width:100%; border-collapse:collapse; font-size:15px; line-height:1.5; text-align:left; }
+.h714-art .h714-help-text :is(th, td) { padding:11px 12px; vertical-align:top; overflow-wrap:normal; word-break:normal; }
+.h714-art .h714-help-text a { color:#A8124F; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+.h714-art .h714-help-text thead th { background:#FDF0F7; }
+.h714-art .h714-help-text tbody tr { border-top:1px solid #F3E8F7; }
 @media (max-width:1024px) {
   .h714-g4 { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
