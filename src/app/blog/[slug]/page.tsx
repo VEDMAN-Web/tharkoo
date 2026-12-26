@@ -2,18 +2,21 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { JsonLd } from "@/lib/jsonld";
-import { getBlog } from "@/lib/queries";
+import { getBlog, getBlogPosts } from "@/lib/queries";
+import { relatedGuides } from "@/lib/content/related-guides";
 import { canonical } from "@/lib/seo";
 import { articleFaq, blogPostingFromPost, breadcrumbList, webPageNode } from "@/lib/seo/schema";
-import { defaultOgImage } from "@/lib/seo-site";
 import { blogDescription } from "@/lib/seo/home-blog";
 import { Container } from "@/components/ui/Container";
 import { Prose } from "@/components/ui/Prose";
 import { LegalView } from "@/components/new/LegalView";
+import { ArticleText } from "@/components/new/ArticleText";
+import { KeepReading } from "@/components/new/KeepReading";
 import { BlogCover } from "@/components/new/BlogCover";
 import { coverOf } from "@/components/new/blog-cover-data";
 import { bodyParagraphs, readingMinutes, stripDevNotes, toSections } from "@/components/new/legal-copy";
 import { blogPath, contactPath } from "@/lib/urls";
+import { guideImagePath } from "@/lib/content/guide-image";
 import { withUrlSeo, urlHeading } from "@/lib/seo/override";
 import { getPaths } from "@/server/urls/service";
 import { newDesignOn } from "@/server/site-links/new-design";
@@ -35,6 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: seoTitle,
     description: seoDescription,
     path,
+    image: coverOf(post)?.src || canonical(guideImagePath(post.slug || slug)),
   });
 }
 
@@ -44,7 +48,9 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   if (!post) notFound();
   const path = blogPath(paths, post.slug || slug);
   const heading = await urlHeading(path, post.title || "Blog");
-  const fallbackImage = (await defaultOgImage()) || canonical("/brand/og-default.png");
+  const fallbackImage = canonical(guideImagePath(post.slug || slug));
+  const guides = (await getBlogPosts()).flatMap((row) => (row.slug && row.title ? [{ slug: row.slug, title: row.title, category: row.category }] : []));
+  const more = relatedGuides(post.slug || slug, guides).map((guide) => ({ title: guide.title, href: blogPath(paths, guide.slug) }));
   const jsonLd = (
     <JsonLd
       data={[
@@ -82,6 +88,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           author={post.author || undefined}
           sections={toSections(paragraphs, slug)}
           cover={<BlogCover cover={coverOf(post)} />}
+          more={<KeepReading guides={more} />}
           askHref={contactPath(paths)}
           askLabel="Questions about this article?"
         />
@@ -95,7 +102,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         <Link href={blogPath(paths)} className="text-accent">Tharkoo Blog</Link> · {post.date} · {post.author}
       </p>
       <h1 className="t-h1 mt-2">{heading}</h1>
-      <Prose className="mt-4 whitespace-pre-wrap">{post.body}</Prose>
+      <Prose className="mt-4"><ArticleText paragraphs={bodyParagraphs(post.body)} /></Prose>
     </Container>
   );
 }
