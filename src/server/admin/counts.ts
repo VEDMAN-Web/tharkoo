@@ -1,3 +1,4 @@
+import { TEST_PROVIDERS } from "@/server/billing/test-providers";
 import type { Types } from "mongoose";
 import { cached } from "@/lib/cache";
 import { connectDb } from "@/lib/db";
@@ -61,7 +62,7 @@ const LOADERS: Record<CountId, (skip: NotDemo | Record<string, never>) => Promis
   idChecks: () => IdentityVerification.countDocuments({ status: "pending_review" }),
   tickets: () => countUnseenTickets(),
   recharges: () =>
-    Payment.countDocuments({ status: "pending", provider: { $ne: "mock" }, createdAt: { $lt: new Date(Date.now() - RECHARGE_CHECK_AFTER_MS) } }),
+    Payment.countDocuments({ status: "pending", provider: { $nin: TEST_PROVIDERS }, createdAt: { $lt: new Date(Date.now() - RECHARGE_CHECK_AFTER_MS) } }),
   payouts: () => Withdrawal.countDocuments({ status: "requested" }),
   contentReview: () => ContentItem.countDocuments({ status: "review" }),
 };

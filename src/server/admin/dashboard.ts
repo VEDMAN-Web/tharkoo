@@ -1,3 +1,4 @@
+import { isTestProvider } from "@/server/billing/test-providers";
 import type { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { demoAdCounts, demoFilter } from "@/server/listings/demo-ads";
@@ -66,7 +67,7 @@ export async function salesToday(now: Date): Promise<DashboardData["sales"]> {
   const rows = await Payment.find({ status: "paid", updatedAt: { $gte: from } }).select("provider amount credits").lean<{ provider?: string; amount?: number; credits?: number }[]>();
   const sales = { rupees: 0, credits: 0, orders: 0, testOrders: 0 };
   for (const row of rows) {
-    if (row.provider === "mock") {
+    if (isTestProvider(row.provider)) {
       sales.testOrders += 1;
       continue;
     }

@@ -1,3 +1,4 @@
+import { TEST_PROVIDERS } from "@/server/billing/test-providers";
 import { Types } from "mongoose";
 import { cached } from "@/lib/cache";
 import { connectDb } from "@/lib/db";
@@ -120,7 +121,7 @@ async function ticketItems(): Promise<Raw[]> {
 }
 
 async function paymentItems(): Promise<Raw[]> {
-  const rows = await Payment.find({ status: "pending", provider: { $ne: "mock" }, createdAt: { $lt: new Date(Date.now() - RECHARGE_CHECK_AFTER_MS) } })
+  const rows = await Payment.find({ status: "pending", provider: { $nin: TEST_PROVIDERS }, createdAt: { $lt: new Date(Date.now() - RECHARGE_CHECK_AFTER_MS) } })
     .sort({ createdAt: -1 })
     .limit(PER_KIND_LIMIT)
     .select("amount createdAt")

@@ -1,0 +1,6 @@
+.tk-payphone { display: flex; align-items: center; gap: 10px; }
+.tk-payphone label { flex: none; font-size: 13px; font-weight: 600; }
+.tk-payphone input { flex: 1; min-width: 0; box-sizing: border-box; min-height: 40px; padding: 6px 12px; font-size: 16px; border: 1px solid #d8c8e4; border-radius: 8px; background: transparent; color: inherit; }
+.tk-paymethods { display: flex; gap: 8px; margin: 8px 0; }
+.tk-paymethods button { flex: 1; min-height: 44px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; font-size: 14px; cursor: pointer; }
+.tk-paymethods button[aria-checked="true"] { border-width: 2px; font-weight: 700; }
