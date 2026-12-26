@@ -142,6 +142,8 @@ export async function checkoutPack(input: {
   couponCode?: string;
   requestId: string;
   ip?: string;
+  /** Set when this purchase goes to Cashfree whatever PAYMENT_PROVIDER says (card / UPI). */
+  gateway?: "cashfree" | "cashfree_test";
   recharge?: { method: "card" | "crypto"; coin?: string; network?: string; returnTo?: string; expiresAt?: Date };
 }) {
   await connectDb();
@@ -156,7 +158,7 @@ export async function checkoutPack(input: {
       paymentId: String(existing._id),
       providerRef: existing.providerRef ?? "",
       balance: await walletBalance(input.userId),
-      provider: existing.provider === "razorpay" || existing.provider === "passimpay" ? (existing.provider as "razorpay" | "passimpay") : ("mock" as const),
+      provider: existing.provider === "razorpay" || existing.provider === "passimpay" || existing.provider === "cashfree" || existing.provider === "cashfree_test" ? (existing.provider as "razorpay" | "passimpay" | "cashfree" | "cashfree_test") : ("mock" as const),
     };
   }
   const pack = input.custom ? null : await CreditPack.findById(objectId(input.packId, "packId"));
@@ -177,14 +179,14 @@ export async function checkoutPack(input: {
     wallet,
     ...(input.custom ? { custom: true, credits } : {}),
     idempotencyKey,
-    provider: paymentProvider(),
+    provider: input.gateway ?? paymentProvider(),
     amount: price,
     currency: "INR",
     status: "pending",
     ...(input.recharge ? { ...input.recharge, credits: credits + (pack?.bonus ?? 0) } : {}),
   });
   try {
-    const order = createCheckoutOrder({ amount: price, currency: "INR", receipt: String(payment._id) });
+    const order = createCheckoutOrder({ amount: price, currency: "INR", receipt: String(payment._id) }, input.gateway);
     payment.provider = order.provider;
     payment.providerRef = order.providerRef;
     await payment.save();

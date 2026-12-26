@@ -1,5 +1,6 @@
 "use client";
-import { CARD_PAYMENTS } from "@/lib/pay-methods";
+import { CARD_PAYMENTS, indianMobile } from "@/lib/pay-methods";
+import { PhoneField } from "./PhoneField";
 
 import { useState } from "react";
 import { useT } from "@/components/ui/AdCard";
@@ -21,7 +22,11 @@ export function CallPacksView({ data, shortfall = 0, returnTo }: { data: CreditP
   const shown = firstPacks(list, shortfall);
   const [selected, setSelected] = useState(() => preselectedId(list, shortfall));
   const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<Method>(CARD_PAYMENTS ? "card" : "crypto");
+  const showCard = CARD_PAYMENTS || Boolean(data.card);
+  const [method, setMethod] = useState<Method>(showCard ? "card" : "crypto");
+  const [phone, setPhone] = useState("");
+  const needsPhone = method === "card" && Boolean(data.card);
+  const methods: Method[] = [...(showCard ? (["card"] as const) : []), ...(showCard && data.crypto === false ? [] : (["crypto"] as const))];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const typed = Number(amount);
@@ -33,12 +38,13 @@ export function CallPacksView({ data, shortfall = 0, returnTo }: { data: CreditP
 
   async function pay() {
     if ((!chosen && !typedOk) || busy) return;
+    if (needsPhone && !indianMobile(phone)) return setError(t("recharge.phoneBad"));
     setBusy(true);
     setError("");
     const what = chosen ? { packId: chosen.id } : { wallet: "call", amountInr: typed };
     const res = await api<{ paymentId: string; checkoutPath: string }>("/api/payments/recharge", {
       method: "POST",
-      body: JSON.stringify({ ...what, method, returnTo, idempotencyKey: idempotencyKey(chosen ? chosen.id : `call-${typed}`) }),
+      body: JSON.stringify({ ...what, method, phone: needsPhone ? phone : undefined, returnTo, idempotencyKey: idempotencyKey(chosen ? chosen.id : `call-${typed}`) }),
     });
     if (!res.ok) {
       setBusy(false);
@@ -78,12 +84,13 @@ export function CallPacksView({ data, shortfall = 0, returnTo }: { data: CreditP
         </div>
       ) : null}
       <div role="radiogroup" aria-label={t("recharge.method")} className="tkcb-methods">
-        {(CARD_PAYMENTS ? (["card", "crypto"] as const) : (["crypto"] as const)).map((kind) => (
+        {methods.map((kind) => (
           <button key={kind} type="button" role="radio" aria-checked={method === kind} className="tkcb-method" data-tk={`call-${kind}`} onClick={() => setMethod(kind)}>
-            {t(kind === "card" ? "recharge.card" : "recharge.crypto")}
+            {t(kind === "crypto" ? "recharge.crypto" : data.card ? "recharge.upiCard" : "recharge.card")}
           </button>
         ))}
       </div>
+      {needsPhone ? <PhoneField id="tkcb-phone" value={phone} onChange={setPhone} /> : null}
       {!data.available ? <p className="tkcb-error" role="alert">{t("recharge.unavailable")}</p> : null}
       {error && data.available ? <p className="tkcb-error" role="alert">{error}</p> : null}
       <button type="button" className="tkn-pop-btn" data-tk="call-pay" disabled={(!chosen && !typedOk) || busy || !data.available} onClick={() => void pay()}>

@@ -1,5 +1,6 @@
 "use client";
-import { CARD_PAYMENTS } from "@/lib/pay-methods";
+import { CARD_PAYMENTS, indianMobile } from "@/lib/pay-methods";
+import { PhoneField } from "@/components/recharge/PhoneField";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -74,6 +75,8 @@ export function BuyCreditsDialog({ need, price, plan, balance, publishText, onPa
   const [data, setData] = useState<CreditPackData | null>(null);
   const [loadError, setLoadError] = useState("");
   const [picked, setPicked] = useState("");
+  const [wanted, setWanted] = useState<"card" | "crypto" | null>(null);
+  const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
   const [phase, setPhase] = useState<BuyPhase>("pick");
   const [busy, setBusy] = useState(false);
@@ -90,9 +93,9 @@ export function BuyCreditsDialog({ need, price, plan, balance, publishText, onPa
     void api<Loaded>(`/api/payments/packs${need > 0 ? `?shortfall=${need}` : ""}`).then((res) => {
       if (!live) return;
       if (!res.ok) return setLoadError(friendlyError(res.error));
-      const { packs, all, custom, creditPriceInr, fee, available, testPayments, prices, callPacks } = res.data;
+      const { packs, all, custom, creditPriceInr, fee, available, testPayments, prices, callPacks, card, crypto } = res.data;
       const list = all ?? packs;
-      setData({ packs: list, callPacks: callPacks ?? [], custom: custom ?? null, creditPriceInr, fee, available, testPayments: Boolean(testPayments), prices: prices ?? null });
+      setData({ packs: list, callPacks: callPacks ?? [], custom: custom ?? null, creditPriceInr, fee, available, card, crypto, testPayments: Boolean(testPayments), prices: prices ?? null });
       setPicked(startingPack(list, need)?.id ?? "");
     });
     return () => {
@@ -146,8 +149,12 @@ export function BuyCreditsDialog({ need, price, plan, balance, publishText, onPa
     };
   }, [phase, settle]);
 
+  const method = wanted ?? (CARD_PAYMENTS || data?.card ? "card" : "crypto");
+  const needsPhone = method === "card" && Boolean(data?.card);
+
   async function pay() {
     if (busy || (!chosen && check !== "ok")) return;
+    if (needsPhone && !indianMobile(phone)) return setError(t("recharge.phoneBad"));
     setBusy(true);
     setError("");
     // The new tab is opened inside the click, so the browser lets it through; it is pointed at the payment page below.
@@ -156,7 +163,7 @@ export function BuyCreditsDialog({ need, price, plan, balance, publishText, onPa
     const what = chosen ? { packId: chosen.id } : { wallet: "ad", amountInr: typed };
     const res = await api<{ paymentId: string; checkoutPath: string }>("/api/payments/recharge", {
       method: "POST",
-      body: JSON.stringify({ ...what, method: CARD_PAYMENTS ? "card" : "crypto", returnTo: back, idempotencyKey: idempotencyKey(chosen ? chosen.id : `ad-${typed}`) }),
+      body: JSON.stringify({ ...what, method, phone: needsPhone ? phone : undefined, returnTo: back, idempotencyKey: idempotencyKey(chosen ? chosen.id : `ad-${typed}`) }),
     });
     setBusy(false);
     if (!res.ok) {
@@ -220,6 +227,16 @@ export function BuyCreditsDialog({ need, price, plan, balance, publishText, onPa
                 </p>
               </div>
             ) : null}
+            {data?.card && data.crypto ? (
+              <div role="radiogroup" aria-label={t("recharge.method")} className="tk-paymethods">
+                {(["card", "crypto"] as const).map((kind) => (
+                  <button key={kind} type="button" role="radio" aria-checked={method === kind} data-tk={`buy-method-${kind}`} onClick={() => setWanted(kind)}>
+                    {t(kind === "card" ? "recharge.upiCard" : "recharge.crypto")}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            {needsPhone ? <PhoneField id="tkb-phone" value={phone} onChange={setPhone} /> : null}
             <p className="tkb-note" data-tk="buy-saved">{t("post.v2.buy.saved")}</p>
             {data && !data.available ? <p className="tkb-error" role="alert">{t("post.v2.buy.unavailable")}</p> : null}
             {error ? <p className="tkb-error" role="alert">{error}</p> : null}

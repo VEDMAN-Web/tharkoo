@@ -1,3 +1,4 @@
+import { isTestProvider } from "@/server/billing/test-providers";
 import mongoose, { type Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import type { AdminCtx } from "@/server/admin/context";
@@ -36,7 +37,7 @@ function cleanReason(reason: unknown): string {
 
 /** What staff may do to this payment right now. A test payment (provider "mock") finishes on its own checkout and is left alone. */
 export function actionsFor(payment: { status: string; provider?: string }, refundable: number): { markPaid: boolean; markFailed: boolean; refund: boolean } {
-  const live = payment.provider !== "mock";
+  const live = !isTestProvider(payment.provider);
   return {
     markPaid: live && (payment.status === "pending" || payment.status === "failed"),
     markFailed: live && payment.status === "pending",
@@ -49,7 +50,7 @@ export async function markRechargePaid(ctx: AdminCtx, input: { paymentId: string
   await connectDb();
   const reason = cleanReason(input.reason);
   const payment = await load(input.paymentId);
-  if (payment.provider === "mock") throw new ConflictError("This is a test payment. It finishes on its own checkout.");
+  if (isTestProvider(payment.provider)) throw new ConflictError("This is a test payment. It finishes on its own checkout.");
   if (payment.status === "paid") throw new ConflictError("This recharge is already paid. Nothing was added twice.");
   const eventId = `staff-paid:${payment._id}:${ctx.requestId}`;
   const label = receiptNo(String(payment._id));
@@ -85,7 +86,7 @@ export async function markRechargeFailed(ctx: AdminCtx, input: { paymentId: stri
   await connectDb();
   const reason = cleanReason(input.reason);
   const payment = await load(input.paymentId);
-  if (payment.provider === "mock") throw new ConflictError("This is a test payment. It finishes on its own checkout.");
+  if (isTestProvider(payment.provider)) throw new ConflictError("This is a test payment. It finishes on its own checkout.");
   if (payment.status !== "pending") throw new ConflictError("Only a recharge that is still waiting can be marked failed.");
   const label = receiptNo(String(payment._id));
   const written = await adminWrite(ctx, {
@@ -112,7 +113,7 @@ export async function giveCreditsBack(ctx: AdminCtx, input: { paymentId: string;
   const amount = typeof input.amount === "number" ? input.amount : typeof input.amount === "string" && input.amount.trim() !== "" ? Number(input.amount) : Number.NaN;
   if (!Number.isInteger(amount) || amount < 1 || amount > 1_000_000) throw new ValidationError("Enter a whole number of credits, 1 or more.");
   const payment = await load(input.paymentId);
-  if (payment.provider === "mock") throw new ConflictError("This is a test payment. There is nothing to give back.");
+  if (isTestProvider(payment.provider)) throw new ConflictError("This is a test payment. There is nothing to give back.");
   if (payment.status !== "paid") throw new ConflictError("Only a paid recharge can have credits given back.");
   const left = await refundableCredits(payment);
   if (amount > left) throw new ConflictError(left > 0 ? `At most ${left.toLocaleString("en-IN")} credits can still be given back for this recharge.` : "All the credits of this recharge were already given back.");
