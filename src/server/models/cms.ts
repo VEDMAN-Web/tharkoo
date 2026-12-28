@@ -83,6 +83,8 @@ export interface SiteDoc extends BaseDoc {
     pausePurchases?: boolean;
     pauseVideoCalls?: boolean;
     pausePaidPosting?: boolean;
+    /** H28.1: the maintenance pop-up over every public page. */
+    maintenance?: boolean;
   };
   /** How many days each kind of change can be undone. */
   undoWindows?: { edits?: number; decisions?: number; credits?: number; demo?: number; settings?: number };
@@ -261,6 +263,7 @@ const siteSchema = new Schema<SiteDoc>(
           pausePurchases: { type: Boolean, default: false },
           pauseVideoCalls: { type: Boolean, default: false },
           pausePaidPosting: { type: Boolean, default: false },
+          maintenance: { type: Boolean, default: false },
         },
         { _id: false },
       ),

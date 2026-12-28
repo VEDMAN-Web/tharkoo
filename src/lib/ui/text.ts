@@ -870,6 +870,8 @@ export const TEXT_DEFAULTS = {
   "legal.terms.effective": TERMS_EFFECTIVE,
   "legal.privacy.effective": PRIVACY_EFFECTIVE,
   "chrome.footer.rta": "RTA · Restricted to adults",
+  "chrome.maintenance.title": "Website under maintenance",
+  "chrome.maintenance.body": "Good updates are coming. You can use the website again after 24 hours.",
   "chat.open": "Open live chat",
   "chat.close": "Close live chat",
   "chat.closePanel": "Close chat",
