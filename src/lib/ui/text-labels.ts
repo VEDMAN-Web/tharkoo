@@ -133,6 +133,7 @@ const WHERE: Record<string, string> = {
   "chrome.account": "Header, the account menu",
   "chrome.menu": "Header, the menu on a phone",
   "chrome.footer": "Footer",
+  "chrome.maintenance": "The maintenance pop-up (shows only while the switch in Settings is on)",
   "legal.terms": "Terms and Conditions page",
   "legal.privacy": "Privacy Policy page",
   "chat.guest": "Live chat, before the visitor signs in",

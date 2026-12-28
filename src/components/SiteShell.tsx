@@ -53,6 +53,7 @@ type SiteFields = {
   socialLinks?: unknown;
   googleAnalyticsId?: string;
   rtaLabel?: boolean;
+  emergency?: { maintenance?: boolean };
 };
 
 /**
@@ -96,6 +97,7 @@ function chromeData(shell: Shell, signIn: ChromeData["signIn"]): ChromeData {
       logos: siteLogos(site),
       analyticsId: cleanGaId(site.googleAnalyticsId),
       rtaLabel: site.rtaLabel !== false,
+      maintenance: site.emergency?.maintenance === true,
       company: { ...companyFromSite(site), email: "" }, // H25.11: never sent to the browser
     },
     content: { hero, header, socials, support, footer, age, cookies },

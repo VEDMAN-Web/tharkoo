@@ -49,7 +49,7 @@ const OLD = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
 
 describe("the switches", () => {
   it("are all off by default, change one at a time through adminWrite, and are audited", async () => {
-    expect(await readEmergency()).toEqual({ holdNewAds: false, pauseNewAccounts24h: false, pausePaidPosting: false, pausePurchases: false, pauseVideoCalls: false });
+    expect(await readEmergency()).toEqual({ holdNewAds: false, pauseNewAccounts24h: false, pausePaidPosting: false, pausePurchases: false, pauseVideoCalls: false, maintenance: false });
     const done = await setEmergencySwitch(admin, { key: "pausePurchases", on: true });
     expect((await readEmergency()).pausePurchases).toBe(true);
     expect((await readEmergency()).holdNewAds).toBe(false);

@@ -14,7 +14,7 @@ import { Site } from "@/server/models";
 export { EMERGENCY_KEYS, EMERGENCY_LABELS, PAUSE_MESSAGES, type EmergencyKey, type EmergencyState } from "@/server/settings/emergency-labels";
 import { EMERGENCY_KEYS, EMERGENCY_LABELS, PAUSE_MESSAGES, type EmergencyKey, type EmergencyState } from "@/server/settings/emergency-labels";
 
-const OFF: EmergencyState = { holdNewAds: false, pauseNewAccounts24h: false, pausePaidPosting: false, pausePurchases: false, pauseVideoCalls: false };
+const OFF: EmergencyState = { holdNewAds: false, pauseNewAccounts24h: false, pausePaidPosting: false, pausePurchases: false, pauseVideoCalls: false, maintenance: false };
 
 /** The switches as saved. A missing record or switch is off. Not cached: a switch must act at once. */
 export async function readEmergency(): Promise<EmergencyState> {
@@ -29,7 +29,7 @@ export async function isEmergencyOn(key: EmergencyKey): Promise<boolean> {
 }
 
 /** Stops the caller with a clear message when this pause is on. */
-export async function assertNotPaused(key: Exclude<EmergencyKey, "holdNewAds">): Promise<void> {
+export async function assertNotPaused(key: Exclude<EmergencyKey, "holdNewAds" | "maintenance">): Promise<void> {
   await connectDb();
   if (await isEmergencyOn(key)) throw new ConflictError(PAUSE_MESSAGES[key]);
 }

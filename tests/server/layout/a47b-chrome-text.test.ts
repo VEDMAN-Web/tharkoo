@@ -10,7 +10,8 @@ const source = (file: string) => readFileSync(path.join(process.cwd(), file), "u
 describe("header and footer words as site text (H8.47 part 2)", () => {
   it("keep exactly the words the components had before", () => {
     // H17.13 added chrome.footer.rta (the RTA link text): 21 -> 22.
-    expect(CHROME).toHaveLength(25);
+    // H28.1 added the two maintenance pop-up texts: 25 -> 27.
+    expect(CHROME).toHaveLength(27);
     expect(TEXT_DEFAULTS["chrome.account.my"]).toBe("My account");
     expect(TEXT_DEFAULTS["chrome.account.help"]).toBe("Help and support");
     expect(TEXT_DEFAULTS["chrome.account.chats"]).toBe("Chats");
@@ -31,7 +32,8 @@ describe("header and footer words as site text (H8.47 part 2)", () => {
     const header = source("src/components/HeaderNew.tsx");
     const footer = source("src/components/FooterNew.tsx");
     const drawer = source("src/components/HeaderDrawer.tsx");
-    for (const key of CHROME) expect(header + footer + drawer, key).toContain(`"${key}"`);
+    const frame = source("src/components/PathChrome.tsx"); // H28.1: the maintenance pop-up
+    for (const key of CHROME) expect(header + footer + drawer + frame, key).toContain(`"${key}"`);
     for (const word of ["My account", "Chats", "Get in touch", "Quick links", "Close menu"]) expect(header + footer + drawer, word).not.toMatch(new RegExp(`>${word}<|"${word}"`));
   });
 });

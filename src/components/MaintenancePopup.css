@@ -1,0 +1,13 @@
+/* H28.1: the maintenance pop-up. Above every other layer (the select sheet is 200). */
+.tk-mnt-back {
+  position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; box-sizing: border-box;
+  background: rgba(38, 14, 56, 0.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.tk-mnt {
+  box-sizing: border-box; width: min(440px, 100%); padding: 36px 28px; border-radius: 24px; background: #fff; text-align: center; outline: none;
+  border-top: 5px solid #c2185b; box-shadow: 0 24px 60px rgba(38, 14, 56, 0.35); font-family: var(--font-jakarta), sans-serif;
+}
+.tk-mnt-logo { display: block; height: 40px; width: auto; margin: 0 auto 22px; }
+.tk-mnt-title { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 800; color: #1a0f24; }
+.tk-mnt-body { margin: 12px 0 0; font-size: 16px; line-height: 1.55; color: #4a3a5c; }
+@media (max-width: 480px) { .tk-mnt { padding: 30px 22px; } .tk-mnt-title { font-size: 21px; } }
