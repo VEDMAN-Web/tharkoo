@@ -72,7 +72,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  background: linear-gradient(135deg, #fce4f0, #ede9ff, #e0f2fe);
+  background: #f5ecfa url("/brand/placeholders/ad-photo.webp") center / cover no-repeat;
 }
 .tkh-ad-count {
   position: absolute;
@@ -503,7 +503,7 @@
   height: 100%;
   object-fit: cover;
   object-position: 50% 18%;
-  background: #1e0b38;
+  background: #1e0b38 url("/brand/placeholders/ad-photo.webp") center / cover no-repeat;
   pointer-events: none;
 }
 .tkh-pop-photo video {

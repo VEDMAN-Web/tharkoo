@@ -47,7 +47,7 @@ test.describe("A15 Ads to review", () => {
     const countOf = async () => Number(((await liveTab.innerText()).match(/(\d[\d,]*)\s*$/) || [])[1]?.replace(/,/g, "") ?? NaN);
     const before = await countOf();
     expect(before).toBeGreaterThanOrEqual(2);
-    await expect(page.getByRole("tab", { name: /Held by rules/ })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Waiting for approval/ })).toBeVisible();
     await expect(page.getByRole("tab", { name: /Edited, photos waiting/ })).toBeVisible();
     expect(await hasHorizontalScroll(page)).toBe(false);
 

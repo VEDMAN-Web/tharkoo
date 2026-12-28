@@ -5,9 +5,11 @@ import { AuditRepository } from "@/server/audit";
 import type { AdminCtx } from "@/server/admin/context";
 import { adminWrite } from "@/server/admin/write";
 import { ConflictError, ForbiddenError, NotFoundError, PaymentRequiredError, ValidationError } from "@/server/http";
+import { publicPathsOf } from "@/server/listings/ad-code";
 import { adLifetimeMs } from "@/server/listings/lifetime";
 import { revalidateListingPages } from "@/server/listings/revalidate";
-import { Category, Listing, ListingVersion, User, WalletEntry } from "@/server/models";
+import { Category, Listing, ListingVersion, PromotionOrder, User, WalletEntry } from "@/server/models";
+import { tellSeller } from "@/server/moderation/tell-seller";
 import { debitWallet } from "@/server/billing/ledger";
 import { FEE_REF, isPostingFeePaid, refundPostingFee } from "@/server/billing/posting-fee";
 import { toSlug } from "@/server/shared/slug";
@@ -52,22 +54,35 @@ async function record(email: string, id: string, action: string, after: Record<s
   });
 }
 
-/** pending -> active: the same fields normal publishing sets (slug, publish date, expiry, indexable). */
+/**
+ * pending -> active: the same fields normal publishing sets (slug, publish date, expiry, indexable).
+ * H28.2: a new ad starts its run now. An ad that was live before and only waited for a second look keeps its own run: the time it
+ * waited is added back to its end and to any boost on it, so waiting costs the seller nothing and editing never makes an ad last longer.
+ */
 export async function approveListing(input: { id: string; roles: string[]; email: string }) {
   await connectDb();
   const listing = await pendingListing(input.id, input.roles);
   listing.status = "active";
   listing.seoNoindex = false;
-  if (!listing.publishedAt) listing.publishedAt = new Date();
-  listing.expiresAt = new Date(Date.now() + (await adLifetimeMs()));
+  const now = new Date();
+  const asked = listing.review?.requestedAt;
+  const waited = asked ? Math.max(0, now.getTime() - asked.getTime()) : 0;
+  const secondLook = Boolean(listing.publishedAt && asked && listing.expiresAt && listing.expiresAt > asked);
+  if (!listing.publishedAt) listing.publishedAt = now;
+  listing.expiresAt = secondLook ? new Date(listing.expiresAt!.getTime() + waited) : new Date(now.getTime() + (await adLifetimeMs()));
+  listing.set("review", { decidedAt: now, result: "approved" });
   if (!listing.slug) listing.slug = await slugFor(listing.title, listing._id);
   await listing.save();
+  if (secondLook) await PromotionOrder.updateMany({ listingId: listing._id, status: "active", endsAt: { $gt: asked } }, [{ $set: { endsAt: { $add: ["$endsAt", waited] } } }], { updatePipeline: true });
   const version = (await ListingVersion.countDocuments({ listingId: listing._id })) + 1;
   const snapshot = listing.toObject() as unknown as Record<string, unknown>;
   delete snapshot.__v;
   await ListingVersion.create({ listingId: listing._id, version, snapshot, actorId: (await actorId(input.email)) ?? listing.ownerId });
   await record(input.email, input.id, "listing.approve", { status: "active" });
   await revalidateListingPages(listing, (await Category.findById(listing.categoryId).select("slug").lean<{ slug?: string }>())?.slug);
+  const paths = await publicPathsOf([listing]);
+  void import("@/server/indexnow/ping").then((mod) => mod.queueIndexNow(paths)).catch(() => undefined);
+  await tellSeller({ ownerId: listing.ownerId.toString(), result: "approved" });
   return { status: "active" as const };
 }
 
@@ -104,6 +119,7 @@ async function decide(kind: DecisionKind, input: { id: string; roles: string[]; 
     before: async () => ({ status: rule.from }),
     apply: async () => {
       listing.status = rule.to;
+      if (kind === "reject") listing.set("review", { decidedAt: new Date(), result: "rejected", reason });
       await listing.save();
       const owner = listing.ownerId.toString();
       const give = input.refund && (await isPostingFeePaid(input.id));
@@ -117,6 +133,7 @@ async function decide(kind: DecisionKind, input: { id: string; roles: string[]; 
       };
     },
   });
+  if (kind === "reject") await tellSeller({ ownerId: listing.ownerId.toString(), result: "rejected", reason });
   return { status: rule.to, refunded: written.result.refunded, eventId: written.eventId, undoUntil: written.undoUntil };
 }
 

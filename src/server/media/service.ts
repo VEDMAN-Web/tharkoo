@@ -9,6 +9,7 @@ import { Listing, MediaAsset, User, type MediaAssetDoc } from "@/server/models";
 import { cloudinaryClient, type Delivery } from "@/server/media/client";
 import { csamScannerFromEnv, type CsamScanner } from "@/server/media/csam";
 import { AD_MEDIA_LIMIT_MESSAGE, AD_MEDIA_MAX, EAGER, ID_URL_TTL_SECONDS, AD_VIDEO_BAD_TYPE, AD_VIDEO_EAGER, AD_VIDEO_MAX_BYTES, AD_VIDEO_MAX_SECONDS, AD_VIDEO_NEEDS_DRAFT, AD_VIDEO_TOO_BIG, AD_VIDEO_TOO_LONG, AD_VIDEO_UNREADABLE, VIDEO_FORMAT_MIME, VIDEO_TYPES, UPLOAD_NEEDS_CLOUDINARY, onVercel, MAX_BYTES, ORPHAN_AGE_MS, STRIP_EXIF, cloudinaryEnv, optionalCloudinary } from "@/server/media/config";
+import { reviewAfterNewMedia } from "@/server/listings/approval";
 import { adVideoCount, assertAdMediaRoom } from "@/server/media/limit";
 import { assertLocalVideoAllowed, markWatermarked, prepareLocalAdFile, watermarkTransformationFor } from "@/server/media/watermark";
 import { signUploadParams } from "@/server/media/sign";
@@ -102,6 +103,7 @@ export async function saveLocalMedia(
       { _id: asset.listingId, $or: [{ coverMediaId: { $exists: false } }, { coverMediaId: null }] },
       { $set: { coverMediaId: asset._id } },
     );
+    await reviewAfterNewMedia(asset.listingId, userId, requestId);
   }
   await record(userId, "media.complete", "media", asset._id.toString(), requestId, { status: "cleared", local: true });
   return { status: "cleared" as const, url: privateDoc ? null : asset.objectKey };
@@ -132,6 +134,7 @@ async function saveLocalVideo(
   asset.clearedAt = new Date();
   await asset.save();
   await record(userId, "media.complete", "media", asset._id.toString(), requestId, { status: "cleared", local: true, kind: "video" });
+  await reviewAfterNewMedia(asset.listingId, userId, requestId);
   return { status: "cleared" as const, url: asset.objectKey };
 }
 
@@ -180,6 +183,7 @@ async function completeVideo(userId: string, asset: InstanceType<typeof MediaAss
   asset.clearedAt = new Date();
   await asset.save();
   await record(userId, "media.complete", "media", asset._id.toString(), requestId, { status: "cleared", kind: "video" });
+  await reviewAfterNewMedia(asset.listingId, userId, requestId);
   return { status: "cleared" as const };
 }
 
@@ -381,9 +385,11 @@ export async function reorderMedia(
   if (cover && !ids.includes(cover)) {
     throw new ValidationError("Invalid request", { coverId: ["Cover must be one of the photos"] });
   }
+  const had = new Set((listing.mediaIds ?? []).map(String));
   listing.mediaIds = ids.map((id) => new mongoose.Types.ObjectId(id));
   listing.coverMediaId = cover ? new mongoose.Types.ObjectId(cover) : undefined;
   await listing.save();
+  if (ids.some((id) => !had.has(id))) await reviewAfterNewMedia(listing._id, userId, requestId);
   await record(userId, "media.reorder", "listing", listing._id.toString(), requestId, { mediaIds: ids, coverMediaId: cover ?? null });
   return { mediaIds: ids, coverMediaId: cover ?? null };
 }

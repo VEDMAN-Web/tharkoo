@@ -5,6 +5,7 @@ import { creditWallet, debitWallet, readyBilling, walletBalance } from "@/server
 import { postingPlanOf } from "@/server/billing/free-ads";
 import { readMoneySettings } from "@/server/billing/money-settings";
 import { WalletEntry } from "@/server/models";
+import { isEmergencyOn } from "@/server/settings/emergency";
 
 export const FEE_REF = "listing_fee";
 export const FEE_REFUND_REF = "listing_fee_refund";
@@ -50,6 +51,8 @@ export async function postingFeeStatus(userId: string) {
     adNumber: plan.adNumber,
     freeAds: plan.allowance,
     freeLeft: plan.freeLeft,
+    /** H28.2: new ads wait for a person before they go live, so the form says so. */
+    approval: await isEmergencyOn("holdNewAds"),
   };
 }
 

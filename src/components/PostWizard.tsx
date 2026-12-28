@@ -1019,7 +1019,7 @@ export function PostWizard({
 
   /** H7.83: the New design. Five steps, a step rail, the live preview (the real ad card) and the tip. Logic is shared with the three-step form. */
   function renderNewDesign() {
-    const stepCopy = newStepCopy(current, copy, Boolean(about), people, money.fee, editing, contactMode, t);
+    const stepCopy = newStepCopy(current, copy, Boolean(about), people, money.fee, editing, contactMode, t, money.approval);
     const railItems: RailItem[] = flow.map((key, index) => ({
       key,
       label: key === "more" ? t(RAIL_MORE_KEY) : t(RAIL_LABEL_KEYS[key]),
@@ -1227,7 +1227,7 @@ export function PostWizard({
                   title={title.trim() || t("post.review.noTitle")}
                   place={listPlace}
                   thumb={coverUrl}
-                  note={editing ? (draftStatus === "paused" ? t("post.note.paused") : t("post.note.saved")) : ""}
+                  note={editing ? (money.approval ? t("post.note.savedReview") : draftStatus === "paused" ? t("post.note.paused") : t("post.note.saved")) : ""}
                   cost={cost}
                   options={alreadyPaid ? null : <BoostChoice onChange={setBoost} />}
                   video={alreadyPaid ? null : <VideoCallRow boosted={Boolean(boostPlan)} on={!videoCallsOff} onToggle={() => setVideoCallsOff((v) => !v)} earn={earn} />}

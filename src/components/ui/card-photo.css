@@ -32,3 +32,12 @@
   width: 100%;
   height: 100%;
 }
+
+/* H28.2: the Tharkoo picture shown for a photo that does not load fills the whole box. */
+.tk-bgphoto img[data-photo-fallback] {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  max-height: none !important;
+  object-fit: cover !important;
+}

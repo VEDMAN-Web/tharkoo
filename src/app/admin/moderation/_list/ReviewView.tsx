@@ -10,8 +10,8 @@ import { rejectAdAction, removeAdAction, undoDecisionAction } from "../_actions/
 import { markCheckedAction } from "./actions";
 import "./review.css";
 
-const TAB_LABELS: Record<ReviewTab, string> = { live: "Live, not checked", held: "Held by rules", edited: "Edited, photos waiting" };
-const TABS = Object.keys(TAB_LABELS) as ReviewTab[];
+const TAB_LABELS: Record<ReviewTab, string> = { live: "Live, not checked", held: "Waiting for approval", edited: "Edited, photos waiting" };
+const TABS: ReviewTab[] = ["held", "live", "edited"];
 const SEARCH_DEBOUNCE_MS = 350;
 const REASONS = ["Breaks the posting rules", "Photos do not match the text", "Spam or a duplicate ad", "The seller asked us to"] as const;
 
@@ -47,7 +47,15 @@ function Flags({ flags, paid }: { flags: string[]; paid: boolean }) {
   );
 }
 
-function Screen({ list, detail, canSettings }: { list: ReviewList; detail: ReviewDetail | null; canSettings: boolean }) {
+/** A photo that does not load says so: nobody should approve an ad from a picture they cannot see. The ref catches one that failed before this script ran. */
+function Photo({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <span className="adm-r-nophoto" data-tk="photo-failed">Photo did not load</span>;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <a href={src} target="_blank" rel="noreferrer"><img ref={(node) => { if (node?.complete && !node.naturalWidth) setFailed(true); }} src={src} alt="" onError={() => setFailed(true)} /></a>;
+}
+
+function Screen({ list, detail, canSettings, approval }: { list: ReviewList; detail: ReviewDetail | null; canSettings: boolean; approval: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -155,7 +163,7 @@ function Screen({ list, detail, canSettings }: { list: ReviewList; detail: Revie
       <PageHeader
         crumbs={[{ label: "Queues" }]}
         title="Ads to review"
-        purpose="Ads go live at once. Check them here, oldest first. Approve keeps an ad live."
+        purpose={approval ? "New ads wait here until you approve them, oldest first. Until then nobody else can see them." : "Ads go live at once. Check them here, oldest first. Approve keeps an ad live."}
         secondary={[
           { key: "history", label: "History", icon: History, href: "/admin/history/" },
           { key: "all-ads", label: "Open all ads", icon: List, href: "/admin/ads/" },
@@ -167,7 +175,7 @@ function Screen({ list, detail, canSettings }: { list: ReviewList; detail: Revie
           label="Ads to review"
           active={tab}
           items={TABS.map((key) => ({ key, label: TAB_LABELS[key], count: list.counts[key] }))}
-          onChange={(key) => go({ tab: key === "live" ? null : key, page: null, open: null, q: null })}
+          onChange={(key) => go({ tab: key, page: null, open: null, q: null })}
         />
         <div role="tabpanel" id={`review-panel-${tab}`} aria-labelledby={`review-${tab}`}>
           <FilterBar search={search} onSearch={setSearch} searchLabel="Search ads" placeholder="Title" chips={[]} onRemoveChip={() => undefined} />
@@ -247,13 +255,16 @@ function Screen({ list, detail, canSettings }: { list: ReviewList; detail: Revie
             {detail.photos.length ? (
               <div className="adm-r-photos" data-n={Math.min(detail.photos.length, 3)}>
                 {detail.photos.map((src) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img key={src} src={src} alt="" />
+                  <Photo key={src} src={src} />
                 ))}
               </div>
             ) : null}
+            {detail.videos.map((clip) => (
+              <video key={clip.url} className="adm-r-video" src={clip.url} poster={clip.posterUrl ?? undefined} controls muted playsInline preload="metadata" />
+            ))}
             <div className="adm-r-flags">
               <Badge tone={detail.status === "active" ? "ok" : "warn"}>{detail.status === "active" ? `Live since ${waited(detail.since)}` : "In review"}</Badge>
+              {detail.again ? <Badge tone="warn">Changed after approval</Badge> : null}
               {detail.flags.map((flag) => (
                 <Badge key={flag} tone={FLAG_TONE[flag] ?? "warn"}>
                   {flag}
@@ -317,10 +328,10 @@ function Screen({ list, detail, canSettings }: { list: ReviewList; detail: Revie
 }
 
 /** The Ads to review screen: three tabs, search, a table with Approve, and a preview drawer. Everything you pick lives in the address. */
-export function ReviewView({ list, detail, canSettings }: { list: ReviewList; detail: ReviewDetail | null; canSettings: boolean }) {
+export function ReviewView({ list, detail, canSettings, approval }: { list: ReviewList; detail: ReviewDetail | null; canSettings: boolean; approval: boolean }) {
   return (
     <ToastProvider>
-      <Screen list={list} detail={detail} canSettings={canSettings} />
+      <Screen list={list} detail={detail} canSettings={canSettings} approval={approval} />
     </ToastProvider>
   );
 }
