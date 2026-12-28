@@ -97,6 +97,7 @@ const WHERE: Record<string, string> = {
   "ad.buy": "Ad page, buying credits to contact",
   "ad.calling": "Ad page, while a call is starting",
   "myads.cost": "My ads, the line about what posting costs",
+  "myads.review": "My ads, while an ad waits for approval or was not approved",
   "scam.title": "How to report a scam page, the heading",
   "howitworks.cost": "How it works, the answer about what posting costs",
   "post.idcheck": "Post your ad, the ID check step",

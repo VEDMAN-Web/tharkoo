@@ -23,7 +23,7 @@ const isUntouched = (base: StepCopy, stock: StepCopy) => base.title === stock.ti
  * equals the stock wording. Only a step whose title, help and back label are all still the stock seed (nothing
  * was ever changed there) takes the form's own wording from the site texts.
  */
-export function newStepCopy(step: NewPostStep, copy: PostCopy, aboutYou: boolean, people = false, fee = 0, editing = false, contactMode = "both", t: TextFn = makeT()): StepCopy {
+export function newStepCopy(step: NewPostStep, copy: PostCopy, aboutYou: boolean, people = false, fee = 0, editing = false, contactMode = "both", t: TextFn = makeT(), approval = false): StepCopy {
   const base = copy.steps[STEP_KEYS[step]];
   if (editing && step === "review") return { ...base, title: t("post.stepCopy.editReviewTitle"), help: t("post.stepCopy.editReviewHelp"), nextLabel: t("post.stepCopy.editSave") };
   if (editing && step === "category") return { ...base, help: t("post.stepCopy.editCategoryNote") };
@@ -43,7 +43,7 @@ export function newStepCopy(step: NewPostStep, copy: PostCopy, aboutYou: boolean
     return {
       ...base,
       title: own ? base.title : t("post.stepCopy.reviewTitle"),
-      help: isUntouched(base, POST_COPY_DEFAULTS.steps.review) ? t("post.v2.rev.lead") : base.help || t("post.stepCopy.reviewHelp"),
+      help: isUntouched(base, POST_COPY_DEFAULTS.steps.review) ? t(approval ? "post.v2.rev.leadReview" : "post.v2.rev.lead") : base.help || t("post.stepCopy.reviewHelp"),
       nextLabel: !base.nextLabel || base.nextLabel === LEGACY_PUBLISH ? t("post.stepCopy.publishAd") : base.nextLabel,
     };
   }

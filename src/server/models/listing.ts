@@ -58,6 +58,8 @@ export interface ListingDoc {
   /** "Video verified" badge (H6.5): set for 90 days after a completed live tour. */
   videoVerifiedUntil?: Date | null;
   lastModerationAt?: Date;
+  /** H28.2: the approval of this ad. Asked = waiting for a person (or due when a paused ad is resumed); the rest is the last answer. */
+  review?: { requestedAt?: Date; decidedAt?: Date; result?: "approved" | "rejected"; reason?: string };
   /** Set when staff say, on the launch checklist, that a title that looks like junk is fine. The checklist stops naming the ad. */
   notJunkAt?: Date | null;
   demoEndedBatch?: string;
@@ -196,6 +198,10 @@ const listingSchema = new Schema<ListingDoc>(
     expiresAt: { type: Date },
     videoVerifiedUntil: { type: Date, default: null },
     lastModerationAt: { type: Date },
+    review: {
+      type: new Schema({ requestedAt: Date, decidedAt: Date, result: { type: String, enum: ["approved", "rejected"] }, reason: String }, { _id: false }),
+      default: undefined,
+    },
     notJunkAt: { type: Date, default: null },
     demoEndedBatch: { type: String },
     seoNoindex: { type: Boolean, default: true },

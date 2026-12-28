@@ -8,6 +8,7 @@ import { siteUrl } from "@/lib/utils";
 import { getSite } from "@/lib/queries";
 import "./globals.css";
 import "../styles/motion.css";
+import { PHOTO_FALLBACK_SCRIPT } from "@/lib/ui/photo-fallback";
 
 export const revalidate = 60;
 
@@ -67,6 +68,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en-IN" className={`${display.variable} ${sans.variable} ${jakarta.variable}`}>
       <body className="bg-bg text-text font-sans antialiased">
+        <script dangerouslySetInnerHTML={{ __html: PHOTO_FALLBACK_SCRIPT }} />
         <a href="#main" className="skip-link">
           Skip to content
         </a>

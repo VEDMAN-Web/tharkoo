@@ -51,17 +51,21 @@ export function usePostingMoney() {
   /** H21.12a: the free ads still to use (counting the next one), out of how many, as the server answers it. */
   const [quota, setQuota] = useState<{ left: number; total: number } | null>(null);
 
+  /** H28.2: new and changed ads wait for approval before they go live. */
+  const [approval, setApproval] = useState(false);
+
   const refresh = useCallback(async () => {
     // H7.131: a visitor who is not signed in has no balance to ask for; asking would only log a 401 on every page that shows the post strip.
     if (!hasSessionHint()) {
       setReady(true);
       return;
     }
-    const res = await api<{ fee: number; balance: number; creditPriceInr?: number; paidPostingOn?: boolean; free?: boolean; adNumber?: number; freeAds?: number; freeLeft?: number }>(POSTING_FEE_PATH);
+    const res = await api<{ fee: number; balance: number; creditPriceInr?: number; paidPostingOn?: boolean; free?: boolean; adNumber?: number; freeAds?: number; freeLeft?: number; approval?: boolean }>(POSTING_FEE_PATH);
     const charged = res.ok && Number(res.data?.fee) > 0;
     // A site that charges for posting (an older answer without the flag counts as charging when the fee is above 0).
     const on = res.ok && (typeof res.data?.paidPostingOn === "boolean" ? res.data.paidPostingOn : charged);
     setPaidOn(on);
+    setApproval(res.ok && res.data?.approval === true);
     setFee(charged ? Number(res.data.fee) : 0);
     setBalance(on ? Number(res.data.balance) : null);
     setPlace(on && res.ok && Number(res.data?.adNumber) > 0 && Number(res.data?.freeAds) > 0 ? { adNumber: Number(res.data.adNumber), freeAds: Number(res.data.freeAds) } : null);
@@ -92,5 +96,5 @@ export function usePostingMoney() {
     return () => window.clearTimeout(id);
   }, [added]);
 
-  return { fee, price, paid: fee > 0, paidOn, free: paidOn && fee === 0, place, quota, balance, ready, added, refresh };
+  return { fee, price, paid: fee > 0, paidOn, free: paidOn && fee === 0, place, quota, balance, ready, added, refresh, approval };
 }

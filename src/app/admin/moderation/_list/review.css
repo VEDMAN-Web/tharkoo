@@ -5,13 +5,13 @@
 .adm-r-text small { color: var(--adm-kmuted); font-size: 12.5px; font-weight: 400; }
 .adm-r-flags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .adm-r-pane { padding: 16px; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
-.adm-r-photos { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; height: 190px; overflow: hidden; }
-.adm-r-photos img { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover; border-radius: 10px; background: var(--adm-line2); }
-.adm-r-photos img:first-child { grid-row: 1 / span 2; }
-.adm-r-photos[data-n="1"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-.adm-r-photos[data-n="1"] img:first-child { grid-row: auto; }
-.adm-r-photos[data-n="2"] { grid-template-rows: minmax(0, 1fr); }
-.adm-r-photos[data-n="2"] img:first-child { grid-row: auto; }
+.adm-r-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.adm-r-photos[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+.adm-r-photos[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.adm-r-photos a { display: block; aspect-ratio: 4 / 5; max-height: 320px; width: 100%; }
+.adm-r-photos img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 10px; background: var(--adm-line2); }
+.adm-r-nophoto { display: grid; place-items: center; aspect-ratio: 4 / 5; max-height: 320px; width: 100%; padding: 8px; text-align: center; font-size: 12.5px; border-radius: 10px; color: var(--adm-kmuted); background: var(--adm-line2); }
+.adm-r-video { display: block; width: 100%; max-height: 360px; border-radius: 10px; background: var(--adm-line2); }
 .adm-r-text-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .adm-r-kvs { margin: 0; display: grid; }
 .adm-r-kvs > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--adm-line2); font-size: 13.5px; }

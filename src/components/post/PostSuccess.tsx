@@ -71,7 +71,7 @@ export function PostSuccess({ copy, live, where, ad, hasPhoto, byline, anotherHr
   const boostIsSuperTop = Boolean(boost && /super/i.test(boost.name));
   const offers = saved ? [] : [upgrade && !boostIsSuperTop ? upgrade : null, bump ?? null].filter((plan): plan is UpsellPlan => Boolean(plan));
   const subline = saved
-    ? copy.text
+    ? live ? copy.text : t("post.v2.done.savedReview")
     : live
       ? boost
         ? until
@@ -83,8 +83,8 @@ export function PostSuccess({ copy, live, where, ad, hasPhoto, byline, anotherHr
       : facts?.chosenName
         ? t("post.v2.done.reviewBoost", { name: facts.chosenName })
         : t("post.v2.done.review");
-  const bannerTitle = saved ? copy.title : live ? t("post.v2.done.liveTitle") : t("post.v2.done.reviewTitle");
-  const lines = saved
+  const bannerTitle = saved && live ? copy.title : live ? t("post.v2.done.liveTitle") : t("post.v2.done.reviewTitle");
+  const lines = saved && live
     ? nextSteps(t, where, paused)
     : live
       ? [city && category ? t(boost ? "post.v2.done.nowSeeTop" : "post.v2.done.nowSee", { city, category }) : t("post.success.foundOnSite"), t("post.v2.done.nowChats"), t("post.v2.done.nowEdit")]
@@ -132,7 +132,7 @@ export function PostSuccess({ copy, live, where, ad, hasPhoto, byline, anotherHr
           </Link>
           {receipt ? <p className="tkdn-receipt" data-tk="receipt">{receipt}</p> : null}
           <section className="tkdn-box" aria-label={live ? t("post.v2.done.nowTitle") : t("post.v2.done.waitTitle")}>
-            <h2 className="tkdn-sec">{saved || live ? t("post.v2.done.nowTitle") : t("post.v2.done.waitTitle")}</h2>
+            <h2 className="tkdn-sec">{live ? t("post.v2.done.nowTitle") : t("post.v2.done.waitTitle")}</h2>
             <ul className="tkdn-next" data-tk="what-next">
               {lines.map((line) => (
                 <li key={line}>{line}</li>

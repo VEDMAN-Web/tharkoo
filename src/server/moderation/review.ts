@@ -7,13 +7,13 @@ import { FEE_REF, FEE_REFUND_REF } from "@/server/billing/posting-fee";
 import { ConflictError, ForbiddenError, NotFoundError } from "@/server/http";
 import { demoFilter } from "@/server/listings/demo-ads";
 import { adPhotoUrl } from "@/server/media/photo-url";
+import { videoUrls } from "@/server/media/video";
 import { Category, Listing, ListingVersion, Location, MediaAsset, Site, User, WalletEntry } from "@/server/models";
 
 export type ReviewTab = "live" | "held" | "edited";
 export const REVIEW_TABS: readonly ReviewTab[] = ["live", "held", "edited"];
 export const REVIEW_PAGE_SIZES = [25, 50, 100] as const;
 const SEARCH_MAX = 120;
-const PHOTOS_SHOWN = 3;
 const PHONE_IN_TEXT = /(?:\+?91[\s-]?)?[6-9]\d{9}\b|\b\d{5}[\s-]\d{5}\b/;
 
 /** Rule flags read from the words of an ad: cheap, and the same words the publish check uses. */
@@ -81,7 +81,7 @@ export async function paidCreditsFor(ids: string[]): Promise<Map<string, number>
   return result;
 }
 
-const SORT: Record<ReviewTab, Record<string, 1>> = { live: { publishedAt: 1 }, held: { createdAt: 1 }, edited: { updatedAt: 1 } };
+const SORT: Record<ReviewTab, Record<string, 1>> = { live: { publishedAt: 1 }, held: { "review.requestedAt": 1, createdAt: 1 }, edited: { updatedAt: 1 } };
 
 export async function reviewCounts(): Promise<Record<ReviewTab, number>> {
   await connectDb();
@@ -104,7 +104,7 @@ export async function listReviewTab(roles: readonly string[], query: ReviewQuery
       .sort(SORT[query.tab])
       .skip((query.page - 1) * query.pageSize)
       .limit(query.pageSize)
-      .select("title description categoryId cityId ownerId publishedAt createdAt mediaIds coverMediaId")
+      .select("title description categoryId cityId ownerId publishedAt createdAt mediaIds coverMediaId review")
       .lean(),
     Site.findOne().select("postModerationSince").lean<{ postModerationSince?: Date | null } | null>(),
   ]);
@@ -128,7 +128,7 @@ export async function listReviewTab(roles: readonly string[], query: ReviewQuery
       category: nameOf(cats, row.categoryId),
       city: nameOf(places, row.cityId),
       seller: nameOf(owners, row.ownerId, "displayName"),
-      since: new Date(row.publishedAt ?? row.createdAt ?? Date.now()).toISOString(),
+      since: new Date((query.tab === "held" ? row.review?.requestedAt : undefined) ?? row.publishedAt ?? row.createdAt ?? Date.now()).toISOString(),
       paid: fees.has(String(row._id)),
       paidCredits: fees.get(String(row._id)) ?? 0,
       thumb: thumbOf.get(String(row.coverMediaId ?? row.mediaIds?.[0] ?? "")) ?? null,
@@ -146,6 +146,9 @@ export type ReviewDetail = {
   city: string;
   seller: string;
   photos: string[];
+  videos: { url: string; posterUrl: string | null }[];
+  /** H28.2: this ad was live before; its words or pictures changed and it waits for a second look. */
+  again: boolean;
   paid: boolean;
   paidCredits: number;
   paidAt: string | null;
@@ -164,13 +167,15 @@ export async function getReviewDetail(roles: readonly string[], id: string): Pro
   await connectDb();
   const listing = await Listing.findById(id).lean();
   if (!listing) throw new NotFoundError("Ad not found");
-  const [category, city, owner, fee, assets, last] = await Promise.all([
+  const [category, city, owner, fee, assets, last, clips] = await Promise.all([
     Category.findById(listing.categoryId).select("name").lean<Named | null>(),
     listing.cityId ? Location.findById(listing.cityId).select("name").lean<Named | null>() : null,
     User.findById(listing.ownerId).select("displayName createdAt verificationStatus").lean<(Named & { createdAt?: Date; verificationStatus?: string }) | null>(),
     paidCreditsFor([String(listing._id)]),
     MediaAsset.find({ _id: { $in: listing.mediaIds ?? [] }, kind: "image" }).select("objectKey").lean<{ _id: Types.ObjectId; objectKey: string }[]>(),
-    ListingVersion.findOne({ listingId: listing._id }).sort({ version: -1 }).lean(),
+    // While an ad waits, its newest version is the text that waits; the last live version is what it is compared with.
+    ListingVersion.findOne({ listingId: listing._id, ...(listing.status === "pending" ? { "snapshot.status": "active" } : {}) }).sort({ version: -1 }).lean(),
+    MediaAsset.find({ listingId: listing._id, kind: "video", status: "cleared" }).select("objectKey").lean<{ objectKey: string }[]>(),
   ]);
   const [sellerAds, paidRow] = await Promise.all([
     Listing.countDocuments({ ownerId: listing.ownerId, status: { $in: ["active", "pending", "paused"] } }),
@@ -188,11 +193,13 @@ export async function getReviewDetail(roles: readonly string[], id: string): Pro
     category: category?.name || "",
     city: city?.name || "",
     seller: owner?.displayName || "",
-    photos: assets.slice(0, PHOTOS_SHOWN).map((asset) => adPhotoUrl(asset.objectKey)).filter((src): src is string => Boolean(src)),
+    photos: assets.map((asset) => adPhotoUrl(asset.objectKey)).filter((src): src is string => Boolean(src)),
+    videos: clips.map((clip) => videoUrls(clip.objectKey)).filter((clip) => clip.url),
+    again: listing.status === "pending" && Boolean(listing.publishedAt),
     paid: fee.has(String(listing._id)),
     paidCredits: fee.get(String(listing._id)) ?? 0,
     paidAt: fee.has(String(listing._id)) && paidRow?.createdAt ? new Date(paidRow.createdAt).toISOString() : null,
-    since: new Date(listing.publishedAt ?? listing.createdAt ?? Date.now()).toISOString(),
+    since: new Date((listing.status === "pending" ? listing.review?.requestedAt : undefined) ?? listing.publishedAt ?? listing.createdAt ?? Date.now()).toISOString(),
     sellerAds,
     sellerJoined: owner?.createdAt ? new Date(owner.createdAt).toISOString() : null,
     idCheck: idLabels[owner?.verificationStatus ?? ""] ?? "Not checked yet",

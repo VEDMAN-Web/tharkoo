@@ -1,6 +1,7 @@
 import { connectDb } from "@/lib/db";
 import { listEntries } from "@/server/billing";
 import { unreadCount } from "@/server/chat/service";
+import { Listing } from "@/server/models/listing";
 import { SupportTicket } from "@/server/models/support";
 import { callEarningsFor } from "@/server/tours/earnings";
 
@@ -10,7 +11,7 @@ import { callEarningsFor } from "@/server/tours/earnings";
  * Nothing is invented: when a source is empty it simply adds no items.
  */
 
-export type NotificationKind = "support" | "chat" | "coins" | "calls";
+export type NotificationKind = "support" | "chat" | "coins" | "calls" | "ads";
 
 export type NotificationItem = {
   id: string;
@@ -93,5 +94,19 @@ export async function loadNotifications(userId: string): Promise<NotificationIte
     href: "/u/account/wallet/",
     at: call.at,
   }));
-  return mergeNotifications([...support, ...chat, ...coins, ...calls]);
+  // H28.2: what our check decided about this person's ads.
+  const decided = await Listing.find({ ownerId: userId, status: { $nin: ["removed", "deleted"] }, "review.decidedAt": { $exists: true } })
+    .sort({ "review.decidedAt": -1 })
+    .limit(10)
+    .select("title review")
+    .lean<{ _id: { toString(): string }; title?: string; review: { decidedAt: Date; result?: string; reason?: string } }[]>();
+  const ads: NotificationItem[] = decided.map((ad) => ({
+    id: `ad-${ad._id.toString()}`,
+    kind: "ads" as const,
+    title: ad.review.result === "approved" ? "Your ad is live" : "Your ad was not approved",
+    body: ad.review.result === "approved" ? ad.title || "Your ad" : `${ad.title || "Your ad"}. Reason: ${ad.review.reason || "not given"}`,
+    href: "/u/account/ads/",
+    at: new Date(ad.review.decidedAt).toISOString(),
+  }));
+  return mergeNotifications([...support, ...chat, ...coins, ...calls, ...ads]);
 }

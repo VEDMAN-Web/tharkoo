@@ -64,14 +64,14 @@ test.describe("E1-C admin ads", () => {
     expect(first?.status).toBe("pending");
     await page.goto("/admin/moderation/", { waitUntil: "networkidle" });
     await expectPageHealthy(page, "ads to review");
-    await page.getByRole("tab", { name: /Held by rules/ }).click();
+    await page.getByRole("tab", { name: /Waiting for approval/ }).click();
     const rowOf = (title: string) => page.locator('[data-tk="server-table"] tr', { hasText: title });
     await expect(rowOf(approved)).toBeVisible();
     await rowOf(approved).getByRole("button", { name: "Approve", exact: true }).click();
     await expect.poll(async () => (await listingByTitle(approved))?.status, { timeout: 20_000 }).toBe("active");
 
     await page.goto("/admin/moderation/", { waitUntil: "networkidle" });
-    await page.getByRole("tab", { name: /Held by rules/ }).click();
+    await page.getByRole("tab", { name: /Waiting for approval/ }).click();
     await rowOf(rejected).getByRole("button", { name: /^Reject/ }).click();
     const dialog = page.locator('[data-tk="reason-dialog"]');
     await expect(dialog).toBeVisible();
