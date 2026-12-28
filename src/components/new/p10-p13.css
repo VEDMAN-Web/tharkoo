@@ -85,6 +85,21 @@
 .tkn .tkp-article h2 { margin: 0 0 10px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: #110520; scroll-margin-top: 96px; font-family: inherit; }
 .tkn .tkp-article p { margin: 0 0 14px; font-size: 16px; line-height: 1.75; color: #2d1248; overflow-wrap: anywhere; }
 .tkn .tkp-article p:last-child { margin-bottom: 0; }
+.tkn .tkp-article section :is(ul, ol) { margin: 0 0 14px; padding-left: 24px; font-size: 16px; line-height: 1.7; color: #2d1248; }
+.tkn .tkp-article section ul { list-style: disc; }
+.tkn .tkp-article section ol { list-style: decimal; }
+.tkn .tkp-article section li { margin-bottom: 6px; padding-left: 4px; overflow-wrap: anywhere; }
+.tkn .tkp-article section li::marker { color: #a8124f; }
+.tkn .tkp-article section :is(p, li, td, th) a { color: #a8124f; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.tkn .tkp-table { overflow-x: auto; margin: 0 0 14px; border: 1px solid #ead8f0; border-radius: 14px; }
+.tkn .tkp-table table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.5; color: #2d1248; text-align: left; }
+.tkn .tkp-table :is(th, td) { padding: 11px 12px; vertical-align: top; overflow-wrap: normal; word-break: normal; }
+.tkn .tkp-table thead th { background: #fdf0f7; color: #6b1d45; font-weight: 700; }
+.tkn .tkp-table tbody tr { border-top: 1px solid #f3e8f7; }
+.tkn .tkp-table tbody th { font-weight: 700; }
+.tkn .tkp-keep { display: block; margin-top: 32px; padding-top: 22px; border-top: 1px solid #f3e8f7; }
+.tkn .tkp-keep ul { list-style: none; margin: 0; padding: 0; }
+.tkn .tkp-keep a { display: flex; align-items: center; min-height: 44px; padding: 6px 0; font-size: 16px; line-height: 1.4; font-weight: 600; color: #a8124f; }
 .tkn .tkp-ask { margin-top: 30px; padding: 18px 20px; border-radius: 16px; background: #fdf6fb; border: 1px solid #f3e8f7; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tkn .tkp-ask span { font-size: 15px; font-weight: 600; color: #3b1f55; }
 

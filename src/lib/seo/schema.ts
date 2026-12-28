@@ -1,3 +1,4 @@
+import { plainText, tidyHeadings } from "@/lib/content/article-blocks";
 import { canonical } from "@/lib/seo";
 
 export interface Crumb {
@@ -326,11 +327,11 @@ export function publicPath(path: string) {
 /** H23.6: the question headings of an article ("## How do I ...?") and the text under each, as a FAQPage. Null when it has none. */
 export function articleFaq(body: string) {
   const items: { q: string; a: string }[] = [];
-  const parts = body.split(/^## /m).slice(1);
+  const parts = tidyHeadings(body).split(/^## /m).slice(1);
   for (const part of parts) {
     const [head = "", ...rest] = part.split("\n");
     const q = head.trim();
-    const a = rest.join(" ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\s+/g, " ").trim();
+    const a = plainText(rest.filter((line) => !/^\s*\|/.test(line)).join(" ")).replace(/\s+/g, " ").trim();
     if (q.endsWith("?") && a) items.push({ q, a });
   }
   return items.length ? faqPage(items) : null;

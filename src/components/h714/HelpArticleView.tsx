@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { H714Page } from "./H714Page";
+import { ArticleText } from "@/components/new/ArticleText";
+import { bodyParagraphs, toSections } from "@/components/new/legal-copy";
 import { Prose } from "@/components/ui/Prose";
 
 export type RelatedArticle = { title: string; href: string };
@@ -67,7 +69,14 @@ export function HelpArticleView({
             </nav>
           </aside>
           <article className="h714-art" style={{ padding: "32px 36px", borderRadius: "20px", background: "#fff", border: "1px solid #EAD8F0", boxShadow: "0 2px 14px rgba(45,18,72,.07)", maxWidth: "760px" }}>
-            <Prose className="whitespace-pre-wrap">{body}</Prose>
+            <Prose className="h714-help-text">
+              {toSections(bodyParagraphs(body), "help").map((part) => (
+                <section key={part.id} id={part.heading ? part.id : undefined}>
+                  {part.heading ? <h2>{part.heading}</h2> : null}
+                  <ArticleText paragraphs={part.paragraphs} />
+                </section>
+              ))}
+            </Prose>
             {extra ? <div style={{ marginTop: "24px" }} data-tk="help-extra">{extra}</div> : null}
             {" "}
             <div style={{ marginTop: "30px", padding: "18px 20px", borderRadius: "16px", background: "#FDF6FB", border: "1px solid #F3E8F7", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
