@@ -1,4 +1,4 @@
-import { shrinkPhoto } from "@/lib/image-shrink";
+import { browserDeps, shrinkPhoto } from "@/lib/image-shrink";
 import { api, friendlyError } from "@/lib/ui/api";
 
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -79,8 +79,8 @@ function refusalOf(text: string): string | undefined {
   }
 }
 
-/** POSTs a form and reports the upload share as it goes. Resolves ok on a 2xx answer, else with the server's sentence if any. */
-export function postWithProgress(url: string, body: FormData, onProgress: (ratio: number) => void): Promise<SendResult> {
+/** POSTs a form (or a piece of a file) and reports the upload share as it goes. Resolves ok on a 2xx answer, else with the server's sentence if any. */
+export function postWithProgress(url: string, body: FormData | Blob, onProgress: (ratio: number) => void): Promise<SendResult> {
   return new Promise((resolve) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", url);
@@ -91,6 +91,26 @@ export function postWithProgress(url: string, body: FormData, onProgress: (ratio
     xhr.onerror = () => resolve({ ok: false });
     xhr.send(body);
   });
+}
+
+const HELD_PATH = "/api/media/held/";
+const PIECE = 6 * 1024 * 1024;
+const PIECE_TRIES = 3;
+
+/**
+ * H28.3: a video that waits for approval goes to our own server, in pieces, because the web server refuses one big request.
+ * A piece that gets lost on a weak connection is sent again; an answer with a reason ends the upload.
+ */
+export async function postInPieces(url: string, file: Blob, onProgress: (ratio: number) => void, send = postWithProgress): Promise<SendResult> {
+  for (let offset = 0; offset < file.size; offset += PIECE) {
+    const piece = file.slice(offset, Math.min(offset + PIECE, file.size), "application/octet-stream");
+    let sent: SendResult = { ok: false };
+    for (let tries = 0; tries < PIECE_TRIES && !sent.ok && !sent.message; tries += 1) {
+      sent = await send(`${url}?offset=${offset}&total=${file.size}`, piece, (ratio) => onProgress((offset + ratio * piece.size) / file.size));
+    }
+    if (!sent.ok) return sent;
+  }
+  return { ok: true };
 }
 
 export type UploadResult = { ok: true; mediaId: string } | { ok: false; error: string; retry?: boolean };
@@ -111,7 +131,10 @@ export async function uploadMedia(options: {
   if (kind === "image" && !file.type && photoType(file)) file = new File([file], file.name, { type: photoType(file), lastModified: file.lastModified });
   // H25.10: most browsers cannot draw a HEIC photo, so it is not made smaller here; it must fit the limit as it is.
   if (kind === "image" && HEIC_TYPES.includes(file.type)) {
-    if (file.size > PHOTO_MAX_BYTES) return { ok: false, error: HEIC_TOO_BIG };
+    // H28.3: an iPhone can open its own HEIC photos, so it sends a JPG. Another phone sends the file as it is, and the server says what to do.
+    const jpg = await shrinkPhoto(file, PHOTO_MAX_BYTES, browserDeps(file), true);
+    if (jpg.ok) file = jpg.file;
+    else if (file.size > PHOTO_MAX_BYTES) return { ok: false, error: HEIC_TOO_BIG };
   } else if (kind === "image") {
     const shrunk = await shrinkPhoto(file, PHOTO_MAX_BYTES);
     // H25.10: when this phone cannot make the photo smaller, a photo that is already under the limit is sent as it is; the server makes the small copies.
@@ -136,7 +159,7 @@ export async function uploadMedia(options: {
     body.set("folder", target.folder || "");
     for (const [key, value] of Object.entries(target.params || {})) body.set(key, String(value));
   }
-  const sent = await postWithProgress(target.uploadUrl, body, onProgress);
+  const sent = target.uploadUrl.startsWith(HELD_PATH) ? await postInPieces(target.uploadUrl, file, onProgress) : await postWithProgress(target.uploadUrl, body, onProgress);
   if (!sent.ok) {
     return sent.message ? { ok: false, error: sent.message } : { ok: false, error: UPLOAD_FAILED, retry: true };
   }

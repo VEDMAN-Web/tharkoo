@@ -1,4 +1,4 @@
-const LOCAL = /^\/(placeholders|brand|uploads)\//i;
+const LOCAL = /^\/(placeholders|brand|uploads|api\/media\/held)\//i;
 const CLOUDINARY = /^https:\/\/res\.cloudinary\.com\//i;
 
 const PEOPLE = new Set(["dating", "friendship", "meetups", "personal-ads", "wellness"]);

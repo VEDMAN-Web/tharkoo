@@ -37,13 +37,13 @@ function renamed(name: string, type: string): string {
   return `${stem}.${type === "image/webp" ? "webp" : "jpg"}`;
 }
 
-/** Makes a photo fit `limitBytes` and 2560 px, or says it cannot be read. A photo that already fits comes back as the very same file. */
-export async function shrinkPhoto(file: File, limitBytes: number, deps: ShrinkDeps = browserDeps(file)): Promise<Shrunk> {
+/** Makes a photo fit `limitBytes` and 2560 px, or says it cannot be read. A photo that already fits comes back as the very same file, unless `always` asks for a new one (H28.3: a HEIC photo becomes a JPG). */
+export async function shrinkPhoto(file: File, limitBytes: number, deps: ShrinkDeps = browserDeps(file), always = false): Promise<Shrunk> {
   try {
     const size = await deps.read();
     if (!size || !(size.width >= 1) || !(size.height >= 1)) return { ok: false, error: UNREADABLE_PHOTO };
     const longSide = Math.max(size.width, size.height);
-    if (file.size <= limitBytes && longSide <= MAX_LONG_SIDE) return { ok: true, file, changed: false };
+    if (!always && file.size <= limitBytes && longSide <= MAX_LONG_SIDE) return { ok: true, file, changed: false };
     const type = file.type === "image/webp" ? "image/webp" : "image/jpeg";
     const tries: [number, number][] = [];
     for (const side of sidesFor(longSide)) for (const quality of SHRINK_QUALITIES) tries.push([side, quality]);
