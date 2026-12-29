@@ -262,6 +262,11 @@ function Screen({ list, detail, canSettings, approval }: { list: ReviewList; det
             {detail.videos.map((clip) => (
               <video key={clip.url} className="adm-r-video" src={clip.url} poster={clip.posterUrl ?? undefined} controls muted playsInline preload="metadata" />
             ))}
+            {detail.status === "pending" && (detail.photos.length || detail.videos.length) ? (
+              <Notice kind="warn">
+                <span data-tk="media-warning">Look at every photo and video before you press Approve. Approving sends them to the photo account, and one nude picture there blocks the photos of every ad.</span>
+              </Notice>
+            ) : null}
             <div className="adm-r-flags">
               <Badge tone={detail.status === "active" ? "ok" : "warn"}>{detail.status === "active" ? `Live since ${waited(detail.since)}` : "In review"}</Badge>
               {detail.again ? <Badge tone="warn">Changed after approval</Badge> : null}

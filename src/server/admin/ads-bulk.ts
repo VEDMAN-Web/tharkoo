@@ -10,6 +10,8 @@ import { ForbiddenError, ValidationError } from "@/server/http";
 import { revalidateListingPages } from "@/server/listings/revalidate";
 import { AuditEvent, Category, Listing } from "@/server/models";
 import type { ListingDoc } from "@/server/models/listing";
+import { approvalOn } from "@/server/listings/approval";
+import { releaseHeldMedia } from "@/server/media/hold";
 
 export const BULK_ACTIONS = ["pause", "resume", "extend", "setEnd", "expireIn", "endNow", "remove"] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
@@ -140,6 +142,9 @@ export async function bulkChangeAds(ctx: AdminCtx, input: { action: BulkAction; 
           if (!changesEnd || was.status === "expired") listing.status = rule.to;
           const end = nextEnd(action, was.expiresAt, parsed, Date.now());
           if (end) listing.expiresAt = end;
+          // H28.2, H28.3: an ad its seller changed while it was off is looked at first, also when staff turn it on again.
+          if (listing.status === "active" && was.status !== "active" && listing.review?.requestedAt && (await approvalOn())) listing.status = "pending";
+          if (listing.status === "active") await releaseHeldMedia(listing);
           await listing.save();
           await revalidateListingPages(listing, await categorySlug(slugs, listing.categoryId));
           const touchesEnd = ["extend", "setEnd", "expireIn", "endNow"].includes(action);

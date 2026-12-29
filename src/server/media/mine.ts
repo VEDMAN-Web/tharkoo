@@ -7,6 +7,7 @@ import { Listing, MediaAsset, type MediaAssetDoc, type MediaStatus } from "@/ser
 import { addressesFor } from "@/server/listings/ad-code";
 import { deleteMedia } from "@/server/media/service";
 import { AD_MEDIA_MAX, optionalCloudinary, AD_VIDEO_RULE_MESSAGE } from "@/server/media/config";
+import { heldUrl, isHeld } from "@/server/media/hold";
 import { videoUrls } from "@/server/media/video";
 
 /** The owner's own photos and videos for their ads. ID documents never reach these queries. */
@@ -54,6 +55,7 @@ export function mediaStateOf(asset: Pick<MediaAssetDoc, "kind" | "status">): { s
 export function previewUrlOf(asset: Pick<MediaAssetDoc, "kind" | "objectKey">): { url: string | null; posterUrl: string | null } {
   if (asset.kind === "video") return videoUrls(asset.objectKey);
   if (asset.objectKey.startsWith("/uploads/")) return { url: asset.objectKey, posterUrl: null };
+  if (isHeld(asset.objectKey)) return { url: heldUrl(asset.objectKey), posterUrl: null };
   const env = optionalCloudinary();
   if (!env || asset.objectKey.startsWith("pending") || asset.objectKey.startsWith("private:")) return { url: null, posterUrl: null };
   const url = `https://res.cloudinary.com/${env.cloudName}/image/upload/c_limit,w_960,f_auto,q_auto/${asset.objectKey}`;

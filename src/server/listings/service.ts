@@ -47,6 +47,7 @@ import { postingPlanOf } from "@/server/billing/free-ads";
 import { readMoneySettings } from "@/server/billing/money-settings";
 import { chargePostingFee, refundPostingFee } from "@/server/billing/posting-fee";
 import { approvalOn, contentMark, markForReview, needsNewLook } from "@/server/listings/approval";
+import { releaseHeldMedia } from "@/server/media/hold";
 import { assertNotPaused, isNewAccount } from "@/server/settings/emergency";
 import { walletBalance } from "@/server/billing/ledger";
 import { idCheckRequired } from "@/server/settings/id-check";
@@ -538,6 +539,8 @@ export async function patchListing(
     await assertLiveEdit(listing);
     // H28.2: with approval on, changed words or new pictures wait for a person before the site shows them.
     if (needsNewLook(before, contentMark(listing)) && (await approvalOn())) markForReview(listing);
+    // H28.3: approval is off (or was turned off while photos waited): what is on a live ad must be where visitors can see it.
+    if (listing.status === "active") await releaseHeldMedia(listing);
     await listing.save();
     if (sensitive) await writeVersion(listing, userId);
     const category = await requireCategory(listing.categoryId.toString());
@@ -680,6 +683,7 @@ export async function submitListing(
     listing.attestations = { ...attestations, submittedAt: new Date().toISOString() };
     listing.markModified("attestations");
     if (!listing.slug) await assignSlug(listing);
+    if (listing.status === "active") await releaseHeldMedia(listing);
     await listing.save();
     await writeVersion(listing, userId);
   } catch (error) {
@@ -720,6 +724,7 @@ export async function resumeListing(id: string, userId: string, requestId: strin
   listing.status = wait ? "pending" : "active";
   if (wait) listing.set("review", { requestedAt: new Date() });
   else if (!listing.publishedAt) listing.publishedAt = new Date();
+  if (!wait) await releaseHeldMedia(listing);
   await listing.save();
   await revalidateListingsById([String(listing._id)]);
   await record(userId, "user", "listing.resume", listing._id.toString(), requestId, { status: listing.status });
@@ -740,6 +745,7 @@ export async function renewListing(id: string, userId: string, requestId: string
     listing.status = wait ? "pending" : "active";
     if (wait) listing.set("review", { requestedAt: new Date() });
     else if (!listing.publishedAt) listing.publishedAt = new Date();
+    if (!wait) await releaseHeldMedia(listing);
   }
   await listing.save();
   await revalidateListingsById([String(listing._id)]);

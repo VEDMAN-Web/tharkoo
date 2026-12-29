@@ -9,6 +9,7 @@ import { publicPathsOf } from "@/server/listings/ad-code";
 import { adLifetimeMs } from "@/server/listings/lifetime";
 import { revalidateListingPages } from "@/server/listings/revalidate";
 import { Category, Listing, ListingVersion, PromotionOrder, User, WalletEntry } from "@/server/models";
+import { releaseHeldMedia } from "@/server/media/hold";
 import { tellSeller } from "@/server/moderation/tell-seller";
 import { debitWallet } from "@/server/billing/ledger";
 import { FEE_REF, isPostingFeePaid, refundPostingFee } from "@/server/billing/posting-fee";
@@ -62,6 +63,8 @@ async function record(email: string, id: string, action: string, after: Record<s
 export async function approveListing(input: { id: string; roles: string[]; email: string }) {
   await connectDb();
   const listing = await pendingListing(input.id, input.roles);
+  // H28.3: only now do the photos leave our server. When that fails the ad stays in the queue.
+  await releaseHeldMedia(listing);
   listing.status = "active";
   listing.seoNoindex = false;
   const now = new Date();

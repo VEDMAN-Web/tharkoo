@@ -51,6 +51,8 @@ export function SmartImage({
           height={height}
           sizes={sizes || `${width}px`}
           priority={priority}
+          // H28.3: a photo that waits for approval is private. The image resizer has no login, so the browser asks for it itself.
+          unoptimized={(safe as string).startsWith("/api/media/held/")}
           decoding="async"
           fetchPriority={priority ? "high" : "auto"}
           className={cn("tk-fade-img", loaded && "is-loaded", fit === "contain" ? "h-full w-full object-contain" : "h-full w-full object-cover")}

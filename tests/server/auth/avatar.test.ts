@@ -1,6 +1,9 @@
+import { existsSync } from "node:fs";
+import { readFile, rm } from "node:fs/promises";
+import path from "node:path";
 import mongoose from "mongoose";
 import sharp from "sharp";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AVATAR_MAX_BYTES } from "@/lib/ui/avatar";
 import { removeAvatar, saveAvatar } from "@/server/auth/avatar";
 import { createCodeAccount } from "@/server/auth/service";
@@ -17,7 +20,17 @@ let uploads: { data: Buffer; folder: string; publicId: string; contentType: stri
 let destroyed: string[] = [];
 let remote: string[] = [];
 
+/** The address of a stored photo and its file on our own disk. */
+const fileOf = (key: string | undefined) => path.join(process.cwd(), "public", "uploads", path.basename(key ?? "none"));
+const keyOf = async (id: string) => (await User.findById(id).lean())?.avatarKey;
+const made: string[] = [];
+
 const photo = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: "#d1137a" } }).jpeg().toBuffer();
+
+afterEach(async () => {
+  for (const user of await User.find({ avatarKey: { $exists: true } }).select("avatarKey").lean()) made.push(fileOf(user.avatarKey as string));
+  for (const file of made.splice(0)) await rm(file, { force: true });
+});
 
 beforeAll(async () => {
   if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
@@ -60,32 +73,37 @@ beforeEach(async () => {
 });
 
 describe("profile photo", () => {
-  it("stores a 256px square WebP and puts its address on the account", async () => {
+  it("stores a 256px square WebP on our own server, never on the photo account, and puts its address on the account", async () => {
     const user = await createCodeAccount("photo@example.com");
     const saved = await saveAvatar(user.id, { type: "image/jpeg", data: await photo(1600, 900) });
-    expect(uploads).toHaveLength(1);
-    expect(uploads[0].contentType).toBe("image/webp");
-    expect(uploads[0].folder).toBe("tharkoo/avatars");
-    const meta = await sharp(uploads[0].data).metadata();
-    expect([meta.format, meta.width, meta.height]).toEqual(["webp", 256, 256]);
-    expect(meta.exif).toBeUndefined();
+    expect(uploads).toHaveLength(0);
     const stored = await User.findById(user.id).lean();
     expect(stored?.avatarUrl).toBe(saved.avatarUrl);
-    expect(stored?.avatarKey).toBe(`tharkoo/avatars/${uploads[0].publicId}`);
+    expect(stored?.avatarUrl).toMatch(/^\/uploads\/[a-f0-9]{24}\.webp$/);
+    const meta = await sharp(await readFile(fileOf(stored?.avatarKey))).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["webp", 256, 256]);
+    expect(meta.exif).toBeUndefined();
   });
 
   it("removes the old file when the photo changes, and both fields when it is removed", async () => {
     const user = await createCodeAccount("change@example.com");
     await saveAvatar(user.id, { type: "image/jpeg", data: await photo(300, 300) });
-    const first = (await User.findById(user.id).lean())?.avatarKey;
+    const first = await keyOf(user.id);
     await saveAvatar(user.id, { type: "image/jpeg", data: await photo(400, 400) });
-    expect(destroyed).toEqual([first]);
-    const second = (await User.findById(user.id).lean())?.avatarKey;
+    const second = await keyOf(user.id);
+    expect([existsSync(fileOf(first)), existsSync(fileOf(second))]).toEqual([false, true]);
     expect(await removeAvatar(user.id)).toEqual({ avatarUrl: null });
-    expect(destroyed).toEqual([first, second]);
+    expect(existsSync(fileOf(second))).toBe(false);
     const stored = await User.findById(user.id).lean();
     expect(stored?.avatarUrl).toBeUndefined();
     expect(stored?.avatarKey).toBeUndefined();
+  });
+
+  it("H28.3: a photo that is still on the photo account from before is removed there when it changes", async () => {
+    const user = await createCodeAccount("older@example.com");
+    await User.updateOne({ _id: user.id }, { $set: { avatarUrl: "https://res.cloudinary.com/test/image/upload/tharkoo/avatars/old.webp", avatarKey: "tharkoo/avatars/old" } });
+    await saveAvatar(user.id, { type: "image/jpeg", data: await photo(300, 300) });
+    expect(destroyed).toEqual(["tharkoo/avatars/old"]);
   });
 
   it("refuses a wrong type, a renamed file, a broken photo and a file over 5 MB", async () => {
@@ -104,8 +122,8 @@ describe("profile photo", () => {
 
   it("is not treated as an orphan by the media cleanup", async () => {
     const user = await createCodeAccount("sweep@example.com");
-    await saveAvatar(user.id, { type: "image/jpeg", data: await photo(300, 300) });
-    const key = (await User.findById(user.id).lean())!.avatarKey!;
+    const key = "tharkoo/avatars/older";
+    await User.updateOne({ _id: user.id }, { $set: { avatarKey: key } });
     remote = [key, "tharkoo/listings/nobody"];
     expect((await sweepOrphans({ dryRun: true })).remoteIds).toEqual(["tharkoo/listings/nobody"]);
   });

@@ -2,7 +2,8 @@ import { z } from "zod";
 import { SESSION_COOKIE, assertOrigin, readCookie } from "@/server/auth/http";
 import { requireUser } from "@/server/auth/service";
 import { NotFoundError, handle, parseInput, requestIdFrom, success } from "@/server/http";
-import { completeMedia, deleteMedia, getMedia, reorderMedia, saveLocalMedia, signMedia } from "@/server/media/service";
+import { HELD_CHUNK_MAX, heldResponse } from "@/server/media/hold";
+import { completeMedia, deleteMedia, getMedia, reorderMedia, saveHeldPiece, saveLocalMedia, signMedia } from "@/server/media/service";
 import { completeStaffUpload, signStaffUpload } from "@/server/media/staff-upload";
 import { mediaCompleteBodySchema, mediaReorderBodySchema, mediaSignBodySchema } from "@/server/shared/schemas/listings";
 
@@ -44,6 +45,15 @@ async function dispatch(request: Request) {
     if (!(file instanceof File) || !mediaId) throw new NotFoundError("Upload was not found");
     const saved = await saveLocalMedia(user.id, mediaId, { type: file.type, data: Buffer.from(await file.arrayBuffer()) }, requestId);
     return Response.json(success(saved, requestId), { headers: { "x-request-id": requestId } });
+  }
+  // H28.3: a photo or video that waits for approval: shown to its owner and staff, and a video arrives here in pieces.
+  if (path.startsWith("held/") && (request.method === "GET" || request.method === "POST")) {
+    const id = path.slice("held/".length);
+    if (request.method === "GET") return heldResponse(request, user, id);
+    if (Number(request.headers.get("content-length") || 0) > HELD_CHUNK_MAX) throw new NotFoundError("Upload was not found");
+    const query = new URL(request.url).searchParams;
+    const piece = { offset: Number(query.get("offset") ?? NaN), total: Number(query.get("total") ?? NaN), data: Buffer.from(await request.arrayBuffer()) };
+    return Response.json(success(await saveHeldPiece(user.id, id, piece, requestId), requestId), { headers: { "x-request-id": requestId } });
   }
   const body = request.method === "GET" ? undefined : await request.json().catch(() => undefined);
   let data: unknown;

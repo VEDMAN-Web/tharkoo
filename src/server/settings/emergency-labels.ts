@@ -5,7 +5,7 @@ export type EmergencyKey = (typeof EMERGENCY_KEYS)[number];
 export type EmergencyState = Record<EmergencyKey, boolean>;
 
 export const EMERGENCY_LABELS: Record<EmergencyKey, { title: string; hint: string; confirm: string }> = {
-  holdNewAds: { title: "Hold every new ad for review", hint: "New ads, and live ads whose words or photos change, wait in Ads to review until someone approves them. The seller sees In review.", confirm: "New ads and changed ads will wait in Ads to review until someone approves them." },
+  holdNewAds: { title: "Hold every new ad for review", hint: "New ads, and live ads whose words or photos change, wait in Ads to review until someone approves them. The seller sees In review. Until then their photos stay on our own server.", confirm: "New ads and changed ads will wait in Ads to review until someone approves them." },
   pauseNewAccounts24h: { title: "Pause posting for accounts younger than 24 hours", hint: "Older accounts can still post.", confirm: "Accounts less than 24 hours old will be refused when they try to post." },
   pausePaidPosting: { title: "Pause paid posting", hint: "While paid posting is on, new ads cannot be posted until this is off. Live ads are not touched.", confirm: "Nobody can post a new ad until you turn this off." },
   pausePurchases: { title: "Pause recharges", hint: "Shows \"Recharges are paused for a short time\" when someone tries to buy credits or a promotion.", confirm: "Nobody can recharge or buy a promotion until you turn this off." },

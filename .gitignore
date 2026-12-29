@@ -49,3 +49,6 @@ next-env.d.ts
 .shots/
 .relay/
 .claude/
+
+# H28.3: photos and videos that wait for approval (never commit)
+/data/held-media/

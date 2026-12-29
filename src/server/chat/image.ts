@@ -2,8 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import mongoose from "mongoose";
 import { PolicyViolationError } from "@/server/http";
-import { uploadToCloudinary } from "@/server/media/client";
-import { CLOUDINARY_FOLDER, UPLOAD_NEEDS_CLOUDINARY, onVercel, optionalCloudinary } from "@/server/media/config";
+import { UPLOAD_NEEDS_CLOUDINARY, onVercel } from "@/server/media/config";
 import { connectDb } from "@/lib/db";
 
 export const CHAT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -20,8 +19,8 @@ export function imageMatchesType(data: Buffer, type: string) {
 }
 
 /**
- * Stores a chat photo through the same adapter as ad photos: Cloudinary when it is configured,
- * otherwise public/uploads (names are 24 hex characters, served by /uploads/[file]).
+ * Stores a chat photo on our own server (names are 24 hex characters, served by /uploads/[file]).
+ * H28.3: never on the photo account. Nobody checks chat photos first, and one bad picture there blocks the photos of every ad.
  */
 export async function storeChatImage(file: { type: string; data: Buffer }): Promise<string> {
   await connectDb();
@@ -30,10 +29,6 @@ export async function storeChatImage(file: { type: string; data: Buffer }): Prom
     throw new PolicyViolationError(RULE);
   }
   const id = new mongoose.Types.ObjectId().toString();
-  if (optionalCloudinary()) {
-    const uploaded = await uploadToCloudinary(file.data, { contentType: file.type, folder: `${CLOUDINARY_FOLDER}/chat`, publicId: id });
-    return uploaded.url;
-  }
   if (onVercel()) throw new PolicyViolationError(UPLOAD_NEEDS_CLOUDINARY);
   const dir = path.join(process.cwd(), "public", "uploads");
   await mkdir(dir, { recursive: true });

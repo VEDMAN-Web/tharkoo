@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { v2 as cloudinary } from "cloudinary";
 import { cloudinaryEnv } from "@/server/media/config";
 import { markWatermarked, watermarkTransformationFor } from "@/server/media/watermark";
@@ -107,6 +108,8 @@ export interface UploadOptions {
   resourceType?: "image" | "video";
   /** Replaces the file already stored under publicId. Used only by the H6.18 watermark migration. */
   overwrite?: boolean;
+  /** H28.3: a smaller copy made right after the upload, in the background (used for ad videos). */
+  eager?: string;
 }
 
 export type CloudinaryUploader = (data: Buffer, options: UploadOptions) => Promise<UploadedAsset>;
@@ -121,13 +124,14 @@ export function setCloudinaryUploader(uploader: CloudinaryUploader | null) {
  * Signed server-side upload. The secret stays on the server and is never logged.
  * H6.18: an upload into the listings folder (ad photos and videos) gets the watermark as an incoming transformation,
  * and is recorded as watermarked so the daily migration skips it.
+ * H28.3: the source can also be the path of a file on our own disk. It is read while it is sent, so a big video does not fill the memory.
  */
-export async function uploadToCloudinary(data: Buffer, options: UploadOptions) {
+export async function uploadToCloudinary(source: Buffer | string, options: UploadOptions) {
   await connectDb();
   const watermark = await watermarkTransformationFor(options.folder);
   const transformation = [options.transformation, watermark].filter(Boolean).join("/") || undefined;
   const final: UploadOptions = { ...options, transformation };
-  const stored = uploaderOverride ? await uploaderOverride(data, final) : await uploadRaw(data, final);
+  const stored = uploaderOverride ? await uploaderOverride(typeof source === "string" ? await readFile(source) : source, final) : await uploadRaw(source, final);
   if (watermark) await markWatermarked(stored.publicId);
   return stored;
 }
@@ -146,12 +150,14 @@ export function uploadCallOptions(options: UploadOptions) {
     overwrite: options.overwrite ?? false,
     ...(options.overwrite ? { invalidate: true } : {}),
     ...(options.transformation ? { raw_transformation: options.transformation } : {}),
+    ...(options.eager ? { eager: [{ raw_transformation: options.eager }], eager_async: true } : {}),
   };
 }
 
-async function uploadRaw(data: Buffer, options: UploadOptions): Promise<UploadedAsset> {
+async function uploadRaw(source: Buffer | string, options: UploadOptions): Promise<UploadedAsset> {
   configure();
-  const result = await cloudinary.uploader.upload(`data:${options.contentType};base64,${data.toString("base64")}`, uploadCallOptions(options));
+  const body = typeof source === "string" ? source : `data:${options.contentType};base64,${source.toString("base64")}`;
+  const result = await cloudinary.uploader.upload(body, { ...uploadCallOptions(options), ...(typeof source === "string" ? { timeout: 180_000 } : {}) });
   return { url: result.secure_url, publicId: result.public_id } as UploadedAsset;
 }
 
