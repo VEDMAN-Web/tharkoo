@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
-import { CARD_PAYMENTS } from "@/lib/pay-methods";
+import { CARD_PAYMENTS, indianMobile } from "@/lib/pay-methods";
+import { PhoneField } from "./PhoneField";
 import { useT } from "@/components/ui/AdCard";
 import { api, friendlyError, hasSessionHint, idempotencyKey } from "@/lib/ui/api";
 import { bestValueId, firstPacks, popularId, preselectedId, rupees, type PackLike } from "@/lib/credit-pack-view";
@@ -30,10 +31,14 @@ export type CreditPackData = {
   fee: number;
   available: boolean;
   testPayments: boolean;
+  /** Cashfree card / UPI can be used. */
+  card?: boolean;
+  /** Crypto can be used. */
+  crypto?: boolean;
   prices: PriceListData | null;
 };
 type Method = "card" | "crypto";
-type Loaded = { packs: PackLike[]; all?: PackLike[]; callPacks?: PackLike[]; custom?: CustomLimits; creditPriceInr: number; fee: number; available: boolean; testPayments?: boolean; prices?: PriceListData };
+type Loaded = { packs: PackLike[]; all?: PackLike[]; callPacks?: PackLike[]; custom?: CustomLimits; creditPriceInr: number; fee: number; available: boolean; card?: boolean; crypto?: boolean; testPayments?: boolean; prices?: PriceListData };
 
 /** H18.8: same sum as the server (customCredits): the base rate, or the best pack's rate once the amount reaches its price. */
 export function creditsForAmount(amount: number, creditPriceInr: number, packs: PackLike[]) {
@@ -62,8 +67,8 @@ export function useCreditPacks(shortfall = 0): { data: CreditPackData | null; er
     api<Loaded>(`/api/payments/packs${shortfall > 0 ? `?shortfall=${shortfall}` : ""}`).then((res) => {
       if (!live) return;
       if (!res.ok) return setError(friendlyError(res.error));
-      const { packs, all, callPacks, custom, creditPriceInr, fee, available, testPayments, prices } = res.data;
-      setData({ packs: all ?? packs, callPacks: callPacks ?? [], custom: custom ?? null, creditPriceInr, fee, available, testPayments: Boolean(testPayments), prices: prices ?? null });
+      const { packs, all, callPacks, custom, creditPriceInr, fee, available, testPayments, prices, card, crypto } = res.data;
+      setData({ packs: all ?? packs, callPacks: callPacks ?? [], custom: custom ?? null, creditPriceInr, fee, available, card, crypto, testPayments: Boolean(testPayments), prices: prices ?? null });
     });
     return () => {
       live = false;
@@ -83,7 +88,10 @@ export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: s
   const typedCredits = amount ? creditsForAmount(typed, data.creditPriceInr, list) : 0;
   const typedOk = Boolean(amount) && Number.isInteger(typed) && typed >= minimum && (!data.custom || typed <= data.custom.maxPerPurchase[wallet]);
   const [selected, setSelected] = useState(() => preselectedId(startWallet === "call" ? data.callPacks : data.packs, shortfall));
-  const [method, setMethod] = useState<Method>(CARD_PAYMENTS ? "card" : "crypto");
+  const showCard = CARD_PAYMENTS || Boolean(data.card);
+  const [method, setMethod] = useState<Method>(showCard ? "card" : "crypto");
+  const [phone, setPhone] = useState("");
+  const needsPhone = method === "card" && Boolean(data.card);
   // H24.1: the terms line starts ticked; unticking it stops the payment.
   const [agree, setAgree] = useState(true);
   const [showAll, setShowAll] = useState(false);
@@ -110,20 +118,21 @@ export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: s
 
   const pay = useCallback(async () => {
     if ((!chosen && !typedOk) || busy || !agree) return;
+    if (needsPhone && !indianMobile(phone)) return setError(t("recharge.phoneBad"));
     setBusy(true);
     setError("");
     const back = returnTo || `${window.location.pathname}${window.location.search}`;
     const what = chosen ? { packId: chosen.id } : { wallet, amountInr: typed };
     const res = await api<{ paymentId: string; checkoutPath: string }>("/api/payments/recharge", {
       method: "POST",
-      body: JSON.stringify({ ...what, method, returnTo: back, idempotencyKey: idempotencyKey(chosen ? chosen.id : `${wallet}-${typed}`) }),
+      body: JSON.stringify({ ...what, method, phone: needsPhone ? phone : undefined, returnTo: back, idempotencyKey: idempotencyKey(chosen ? chosen.id : `${wallet}-${typed}`) }),
     });
     if (!res.ok) {
       setBusy(false);
       return setError(res.status === 409 ? t("recharge.unavailable") : friendlyError(res.error) || t("recharge.error"));
     }
     window.location.assign(res.data.checkoutPath);
-  }, [chosen, typedOk, typed, wallet, busy, method, returnTo, t, agree]);
+  }, [chosen, typedOk, typed, wallet, busy, method, returnTo, t, agree, needsPhone, phone]);
 
   return (
     <div className={sheet ? "tkp is-sheet" : "tkp"} data-tk="credit-packs" data-wallet={wallet}>
@@ -226,16 +235,16 @@ export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: s
           {showAll ? t("recharge.fewer") : t("recharge.seeAll")}
         </button>
       ) : null}
-      {CARD_PAYMENTS ? (
+      {showCard ? (
       <div role="radiogroup" aria-label={t("recharge.method")} className="tkr-methods">
           <button type="button" role="radio" aria-checked={method === "card"} className="tkr-method" data-tk="recharge-card" onClick={() => setMethod("card")}>
-            <span className="tkr-method-name">{t("recharge.card")}</span>
+            <span className="tkr-method-name">{t(data.card ? "recharge.upiCard" : "recharge.card")}</span>
             <span className="tkr-marks">
               <VisaMark size={34} />
               <MastercardMark size={34} />
             </span>
           </button>
-          <button type="button" role="radio" aria-checked={method === "crypto"} className="tkr-method" data-tk="recharge-crypto" onClick={() => setMethod("crypto")}>
+          {data.crypto === false ? null : <button type="button" role="radio" aria-checked={method === "crypto"} className="tkr-method" data-tk="recharge-crypto" onClick={() => setMethod("crypto")}>
             <span className="tkr-method-name">{t("recharge.crypto")}</span>
             <span className="tkr-marks">
               <BitcoinMark size={24} />
@@ -243,7 +252,7 @@ export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: s
               <UsdtMark size={24} />
               <UsdcMark size={24} />
             </span>
-          </button>
+          </button>}
         </div>
       ) : (
         <div className="tks-crypto" data-tk="recharge-crypto">
@@ -259,6 +268,7 @@ export function CreditPacks({ data, shortfall = 0, returnTo, onChoice, wallet: s
           </span>
         </div>
       )}
+      {needsPhone ? <PhoneField id={`tkp-phone-${wallet}`} value={phone} onChange={setPhone} /> : null}
       <label className="tks-agree" data-tk="recharge-agree">
         <input type="checkbox" checked={agree} onChange={(event) => setAgree(event.target.checked)} />
         <span>

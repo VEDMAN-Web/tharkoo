@@ -1,3 +1,4 @@
+import { TEST_PROVIDERS, isTestProvider } from "@/server/billing/test-providers";
 import mongoose, { type Types } from "mongoose";
 import { callBalance, moveCallCredits } from "@/server/billing/wallets";
 import { connectDb } from "@/lib/db";
@@ -181,7 +182,7 @@ export async function getCreditsTab(userId: string, roles: readonly string[], vi
     WalletEntry.find({ userId: id }).sort({ createdAt: -1, _id: -1 }).limit(LINES_SHOWN).lean(),
     WalletEntry.countDocuments({ userId: id }),
     WalletEntry.find({ userId: id, delta: { $lt: 0 }, createdAt: { $gte: since }, refType: { $nin: [STAFF_ADJUST, STAFF_ADJUST_UNDO] } }).select("delta").lean(),
-    Payment.find({ userId: id, status: "paid", provider: { $ne: "mock" } }).select("amount").lean(),
+    Payment.find({ userId: id, status: "paid", provider: { $nin: TEST_PROVIDERS } }).select("amount").lean(),
     AuditEvent.find({ action: ADJUST_ACTION, targetType: "user", targetId: userId }).sort({ _id: -1 }).limit(STAFF_EVENTS_LOOKED_AT).select("actorId reason createdAt after undo").lean<StaffEvent[]>(),
   ]);
 
@@ -202,7 +203,7 @@ export async function getCreditsTab(userId: string, roles: readonly string[], vi
     if (row.refType === "pack") {
       const paid = payment.get(row.refId);
       const method = paid?.method === "crypto" ? "crypto" : "card";
-      lines.push({ ...base, title: `Recharge TK-${row.refId.slice(-8).toUpperCase()}`, detail: paid ? `₹${paid.amount.toLocaleString("en-IN")} ${method}` : "Recharge", receipt: paid ? { no: `TK-${row.refId.slice(-8).toUpperCase()}`, amount: paid.amount, method, test: paid.provider === "mock" } : null });
+      lines.push({ ...base, title: `Recharge TK-${row.refId.slice(-8).toUpperCase()}`, detail: paid ? `₹${paid.amount.toLocaleString("en-IN")} ${method}` : "Recharge", receipt: paid ? { no: `TK-${row.refId.slice(-8).toUpperCase()}`, amount: paid.amount, method, test: isTestProvider(paid.provider) } : null });
       continue;
     }
     if (row.refType === STAFF_ADJUST) {

@@ -7,9 +7,11 @@ import { applyWebhook, checkoutPack } from "@/server/billing/service";
 import { readMoneySettings } from "@/server/billing/money-settings";
 import { objectId, walletBalance } from "@/server/billing/ledger";
 import { livePaymentsAllowed, paymentProvider } from "@/server/billing/provider";
+import { cashfreeConfigured, cashfreeMode, cashfreeHasSuccess, createCashfreeOrder, fetchCashfreeOrder } from "@/server/billing/cashfree";
+import { indianMobile } from "@/lib/pay-methods";
 import { createInvoice, orderStatus, passimpayConfigured } from "@/server/billing/passimpay";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/server/http";
-import { CreditPack, Payment } from "@/server/models";
+import { CreditPack, Payment, User } from "@/server/models";
 import { assertNotPaused } from "@/server/settings/emergency";
 
 const audit = new AuditRepository();
@@ -103,6 +105,7 @@ type PaymentRow = {
   returnTo?: string;
   expiresAt?: Date;
   outcome?: string;
+  providerSessionId?: string;
   createdAt?: Date;
 };
 
@@ -132,6 +135,7 @@ export function paymentView(row: PaymentRow, now = Date.now()) {
     receiptNo: `TK-${id.slice(-8).toUpperCase()}`,
     cryptoAmount: coin ? estimateCoinAmount(row.amount, coin) : null,
     depositAddress: coin ? mockDepositAddress(coin, network, id) : null,
+    gateway: isCashfree(row.provider) ? { mode: cashfreeMode(), sessionId: row.providerSessionId ?? "" } : null,
   };
 }
 
@@ -140,10 +144,31 @@ export function passimpayLive() {
   return paymentProvider() === "passimpay" && livePaymentsAllowed() && passimpayConfigured();
 }
 
-/** What the buy screen may offer: PassimPay when live, else the test (mock) payments when an admin turned them on. */
-export async function paymentsAvailable(): Promise<boolean> {
+/** Sandbox payments carry their own name, so admin shows them as tests and production keys never settle them. */
+const cashfreeProvider = () => (cashfreeMode() === "production" ? "cashfree" : "cashfree_test");
+const isCashfree = (provider: string | undefined) => provider === "cashfree" || provider === "cashfree_test";
+
+/**
+ * Card / UPI through Cashfree: its keys are set, and either live payments are allowed (production keys) or an admin has
+ * test payments on (sandbox keys, where nobody pays real money).
+ */
+export async function cardGatewayAvailable(): Promise<boolean> {
+  if (!cashfreeConfigured()) return false;
+  if (cashfreeMode() === "production") return livePaymentsAllowed();
+  await connectDb();
+  return (await readMoneySettings()).mockPaymentsOn;
+}
+
+/** The crypto side: PassimPay when live, else the test (mock) payments when an admin turned them on. */
+export async function cryptoAvailable(): Promise<boolean> {
   await connectDb();
   return passimpayLive() || (await mockPaymentsAvailable());
+}
+
+/** Whether the buy screen can take any payment at all. */
+export async function paymentsAvailable(): Promise<boolean> {
+  await connectDb();
+  return (await cardGatewayAvailable()) || (await cryptoAvailable());
 }
 
 export async function mockPaymentsAvailable(): Promise<boolean> {
@@ -193,18 +218,24 @@ export async function startRecharge(input: {
   network?: string;
   returnTo?: string;
   idempotencyKey?: string;
+  phone?: string;
+  /** The site the buyer is on, for Cashfree's return and notice addresses. */
+  origin?: string;
   requestId: string;
   ip?: string;
 }) {
   await connectDb();
   await assertNotPaused("pausePurchases");
   if (!(RECHARGE_METHODS as readonly string[]).includes(input.method)) throw new ValidationError("Invalid request", { method: ["Choose Card or Crypto"] });
-  // H18.1: with PassimPay on, every recharge goes to PassimPay's hosted crypto page (the coin is chosen there).
-  const passimpay = paymentProvider() === "passimpay";
+  const cashfree = input.method === "card" && (await cardGatewayAvailable());
+  const phone = cashfree ? indianMobile(input.phone ?? "") : "";
+  if (cashfree && !phone) throw new ValidationError("Invalid request", { phone: ["Enter a 10-digit mobile number."] });
+  // H18.1: with PassimPay on, every other recharge goes to PassimPay's hosted crypto page (the coin is chosen there).
+  const passimpay = !cashfree && paymentProvider() === "passimpay";
   const method = (passimpay ? "crypto" : input.method) as RechargeMethod;
   if (passimpay) {
     if (!passimpayLive()) throw new ConflictError(NOT_AVAILABLE_MESSAGE);
-  } else if (!(await mockPaymentsAvailable())) throw new ConflictError(NOT_AVAILABLE_MESSAGE);
+  } else if (!cashfree && !(await mockPaymentsAvailable())) throw new ConflictError(NOT_AVAILABLE_MESSAGE);
   const picked = method === "crypto" && input.coin && !passimpay ? checkedCoin(input.coin, input.network) : { coin: undefined, network: undefined };
   const returnTo = input.returnTo ? safeNext(input.returnTo) ?? undefined : undefined;
   const custom = input.packId ? undefined : await quoteCustomAmount(input.userId, walletKind(input.wallet), Number(input.amountInr));
@@ -215,6 +246,7 @@ export async function startRecharge(input: {
     idempotencyKey: input.idempotencyKey,
     requestId: input.requestId,
     ip: input.ip,
+    gateway: cashfree ? cashfreeProvider() : undefined,
     recharge: { method, coin: picked.coin, network: picked.network, returnTo, expiresAt: picked.coin ? new Date(Date.now() + CRYPTO_WINDOW_MS) : undefined },
   });
   await audit.append({
@@ -224,10 +256,84 @@ export async function startRecharge(input: {
     targetType: "payment",
     targetId: result.paymentId,
     requestId: input.requestId,
-    after: { method, coin: picked.coin ?? null, network: picked.network ?? null, provider: passimpay ? "passimpay" : "mock" },
+    after: { method, coin: picked.coin ?? null, network: picked.network ?? null, provider: cashfree ? cashfreeProvider() : passimpay ? "passimpay" : "mock" },
   });
+  if (cashfree) await openCashfreeOrder(result.paymentId, input.userId, phone, input.origin ?? "");
   if (passimpay) return { paymentId: result.paymentId, checkoutPath: await passimpayInvoiceUrl(result.paymentId) };
   return { paymentId: result.paymentId, checkoutPath: `/pay/checkout/${result.paymentId}/` };
+}
+
+/** Creates the Cashfree order once; a repeated request reuses the session kept on the payment. */
+async function openCashfreeOrder(paymentId: string, userId: string, phone: string, origin: string) {
+  const row = await Payment.findById(paymentId).lean<PaymentRow | null>();
+  if (!row) throw new NotFoundError("Not found");
+  if (row.provider !== cashfreeProvider()) throw new ConflictError("Idempotency key is in use");
+  if (row.providerSessionId) return;
+  const user = await User.findById(userId).select("email displayName").lean<{ email?: string; displayName?: string } | null>();
+  const site = (origin || process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
+  try {
+    const { sessionId } = await createCashfreeOrder({
+      orderId: paymentId,
+      amountInr: row.amount,
+      customer: { id: userId, phone, email: user?.email, name: user?.displayName },
+      returnUrl: `${site}/pay/checkout/${paymentId}/?back=1`,
+      // Cashfree only posts notices to https, so a local run relies on the check made when the buyer comes back.
+      notifyUrl: site.startsWith("https://") ? `${site}/api/payments/cashfree/webhook/` : undefined,
+    });
+    await Payment.updateOne({ _id: row._id }, { $set: { providerSessionId: sessionId } });
+  } catch (error) {
+    await Payment.updateOne({ _id: row._id, status: "pending" }, { $set: { status: "failed", outcome: "failed" } });
+    console.error("Cashfree order could not be created", error instanceof Error ? error.message : "");
+    throw new ConflictError(NOT_AVAILABLE_MESSAGE);
+  }
+}
+
+/**
+ * Settles a Cashfree payment by asking Cashfree for the order. Only PAID with the same rupee amount adds credits, through the
+ * same applyWebhook path as every other payment (one credit per payment).
+ */
+export async function settleCashfree(paymentId: string, requestId: string): Promise<"paid" | "wait" | "failed" | "ignored"> {
+  await connectDb();
+  if (!mongoose.isValidObjectId(paymentId)) return "ignored";
+  const row = await Payment.findById(paymentId).lean<PaymentRow | null>();
+  if (!row || row.provider !== cashfreeProvider() || !row.providerRef) return "ignored";
+  if (row.status === "paid") return "paid";
+  // An order closed by the 2-hour expiry, or because the buyer left, is still checked, so a late real payment is credited.
+  const lateCheck = row.status === "failed" && (row.outcome === "expired" || row.outcome === "cancelled");
+  if (row.status !== "pending" && !lateCheck) return "failed";
+  const order = await fetchCashfreeOrder(row.providerRef);
+  if (order.status === "PAID") {
+    if (order.currency !== row.currency || order.amount !== row.amount) {
+      await audit.append({ actorId: null, actorType: "system", action: "recharge.cashfree_amount_mismatch", targetType: "payment", targetId: paymentId, requestId, after: { amountPaid: order.amount, amount: row.amount } });
+      return "wait";
+    }
+    await applyWebhook({ eventId: `cashfree_${paymentId}`, status: "paid", providerRef: row.providerRef }, requestId);
+    await Payment.updateOne({ _id: row._id, status: "paid" }, { $set: { outcome: "paid" } });
+    await audit.append({ actorId: null, actorType: "system", action: "recharge.cashfree_paid", targetType: "payment", targetId: paymentId, requestId, after: { amount: order.amount } });
+    return "paid";
+  }
+  if (order.status !== "EXPIRED" && order.status !== "TERMINATED") return lateCheck ? "failed" : "wait";
+  await applyWebhook({ eventId: `cashfree_${paymentId}_error`, status: "failed", providerRef: row.providerRef }, requestId);
+  await Payment.updateOne({ _id: row._id, status: "failed" }, { $set: { outcome: "expired" } });
+  return "failed";
+}
+
+/**
+ * The buyer is back from Cashfree. Without a successful try the payment is closed as cancelled at once, so neither the buyer
+ * nor admin sees it waiting. A UPI payment the bank confirms later is still credited (settleCashfree, settleOwnPending).
+ */
+export async function closeAbandonedCashfree(userId: string, paymentId: string) {
+  await connectDb();
+  const row = await ownPayment(userId, paymentId);
+  if (!isCashfree(row.provider) || row.status !== "pending") return paymentView(row);
+  try {
+    if ((await settleCashfree(paymentId, `back-${paymentId}`)) === "wait" && !(await cashfreeHasSuccess(paymentId))) {
+      await Payment.updateOne({ _id: row._id, status: "pending" }, { $set: { status: "failed", outcome: "cancelled" } });
+    }
+  } catch {
+    // Cashfree could not be asked: keep waiting.
+  }
+  return paymentView(await ownPayment(userId, paymentId));
 }
 
 /** H18.1: the PassimPay page for a payment. Made once and kept on the payment, so a repeated request reuses it. */
@@ -294,8 +400,18 @@ export const PASSIMPAY_PENDING_MAX_MS = 2 * 60 * 60 * 1000;
  */
 export async function expireStalePassimpay(requestId: string, now: Date = new Date()) {
   await connectDb();
+  return expireStale("passimpay", settlePassimpay, requestId, now);
+}
+
+export async function expireStaleCashfree(requestId: string, now: Date = new Date()) {
+  await connectDb();
+  return expireStale("cashfree", settleCashfree, requestId, now);
+}
+
+async function expireStale(provider: "passimpay" | "cashfree", settle: typeof settlePassimpay, requestId: string, now: Date) {
+  await connectDb();
   const cutoff = new Date(now.getTime() - PASSIMPAY_PENDING_MAX_MS);
-  const rows = await Payment.find({ provider: "passimpay", status: "pending", createdAt: { $lt: cutoff } })
+  const rows = await Payment.find({ provider: provider === "cashfree" ? cashfreeProvider() : provider, status: "pending", createdAt: { $lt: cutoff } })
     .sort({ _id: 1 })
     .limit(200)
     .lean<PaymentRow[]>();
@@ -303,7 +419,7 @@ export async function expireStalePassimpay(requestId: string, now: Date = new Da
   let expired = 0;
   for (const row of rows) {
     const id = String(row._id);
-    const result = row.providerRef ? await settlePassimpay(id, requestId).catch(() => "wait" as const) : "wait";
+    const result = row.providerRef ? await settle(id, requestId).catch(() => "wait" as const) : "wait";
     if (result === "paid") {
       paid += 1;
       continue;
@@ -314,11 +430,11 @@ export async function expireStalePassimpay(requestId: string, now: Date = new Da
     }
     const done = await Payment.updateOne(
       { _id: row._id, status: "pending" },
-      { $set: { status: "failed", outcome: "expired", providerEventId: `passimpay_${id}_expired` } },
+      { $set: { status: "failed", outcome: "expired", providerEventId: `${provider}_${id}_expired` } },
     );
     if (done.modifiedCount) {
       expired += 1;
-      await audit.append({ actorId: null, actorType: "system", action: "recharge.passimpay_expired", targetType: "payment", targetId: id, requestId, after: { amount: row.amount } });
+      await audit.append({ actorId: null, actorType: "system", action: `recharge.${provider}_expired`, targetType: "payment", targetId: id, requestId, after: { amount: row.amount } });
     }
   }
   return { checked: rows.length, paid, expired };
@@ -330,15 +446,20 @@ export async function expireStalePassimpay(requestId: string, now: Date = new Da
  */
 export async function settleOwnPending(userId: string) {
   await connectDb();
-  if (paymentProvider() !== "passimpay") return;
-  const pending = await Payment.find({ userId: objectId(userId, "userId"), provider: "passimpay", status: "pending" }).sort({ _id: -1 }).limit(3).lean<PaymentRow[]>();
-  for (const row of pending) await trySettle(row, `own-${String(row._id)}`);
+  const providers = [...(paymentProvider() === "passimpay" ? ["passimpay"] : []), ...(cashfreeConfigured() ? [cashfreeProvider()] : [])];
+  if (providers.length === 0) return;
+  // A Cashfree payment closed because the buyer left is asked about for a day, in case the bank confirmed it late.
+  const left = { provider: cashfreeProvider(), status: "failed" as const, outcome: "cancelled" as const, createdAt: { $gt: new Date(Date.now() - 24 * 3_600_000) } };
+  const pending = await Payment.find({ userId: objectId(userId, "userId"), $or: [{ provider: { $in: providers }, status: "pending" }, ...(cashfreeConfigured() ? [left] : [])] }).sort({ _id: -1 }).limit(3).lean<PaymentRow[]>();
+  // All at once: this runs before the packs and history load, so the buyer waits for one call, not three.
+  await Promise.all(pending.map((row) => trySettle(row, `own-${String(row._id)}`)));
 }
 
 /** Best effort: a provider hiccup never breaks the page that shows the payment. */
 async function trySettle(row: PaymentRow, requestId: string) {
-  if (row.provider !== "passimpay" || row.status !== "pending") return;
-  await settlePassimpay(String(row._id), requestId).catch(() => undefined);
+  const settle = row.provider === "passimpay" ? settlePassimpay : isCashfree(row.provider) ? settleCashfree : null;
+  if (!settle || (row.status !== "pending" && !(isCashfree(row.provider) && row.outcome === "cancelled"))) return;
+  await settle(String(row._id), requestId).catch(() => undefined);
 }
 
 async function ownPayment(userId: string, paymentId: string) {
@@ -352,7 +473,7 @@ async function ownPayment(userId: string, paymentId: string) {
 export async function readOwnPayment(userId: string, paymentId: string) {
   await connectDb();
   const row = await ownPayment(userId, paymentId);
-  if (row.provider === "passimpay" && row.status === "pending") {
+  if ((row.provider === "passimpay" || isCashfree(row.provider)) && row.status === "pending") {
     await trySettle(row, `view-${paymentId}`);
     return paymentView(await ownPayment(userId, paymentId));
   }

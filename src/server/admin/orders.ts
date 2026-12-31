@@ -1,3 +1,4 @@
+import { TEST_PROVIDERS, isTestProvider } from "@/server/billing/test-providers";
 import mongoose, { type QueryFilter, type Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { can } from "@/lib/admin/perms";
@@ -123,13 +124,13 @@ export async function orderKpis(now: Date = new Date()): Promise<OrderKpis> {
   const start = new Date(now.getTime() - ((now.getTime() + 5.5 * 3600_000) % DAY_MS));
   const [paid, waiting, payouts] = await Promise.all([
     Payment.find({ status: "paid", method: { $in: [...RECHARGE_METHODS] }, updatedAt: { $gte: start } }).select("provider amount").lean<{ provider?: string; amount?: number }[]>(),
-    Payment.find({ status: "pending", provider: { $ne: "mock" }, createdAt: { $lt: new Date(now.getTime() - RECHARGE_CHECK_AFTER_MS) } }).select("createdAt").lean<{ createdAt?: Date }[]>(),
+    Payment.find({ status: "pending", provider: { $nin: TEST_PROVIDERS }, createdAt: { $lt: new Date(now.getTime() - RECHARGE_CHECK_AFTER_MS) } }).select("createdAt").lean<{ createdAt?: Date }[]>(),
     Withdrawal.find({ status: "requested" }).select("amountInr").lean<{ amountInr?: number }[]>(),
   ]);
   const realSales = { rupees: 0, orders: 0 };
   const testOrders = { count: 0, rupees: 0 };
   for (const row of paid) {
-    if (row.provider === "mock") {
+    if (isTestProvider(row.provider)) {
       testOrders.count += 1;
       testOrders.rupees += row.amount ?? 0;
     } else {
@@ -153,7 +154,7 @@ async function rechargeRows(query: OrderQuery, skip: number, now: Date, canAct: 
   const since = sinceOf(query.range, now);
   if (since) filter.createdAt = { $gte: since };
   if (query.status) filter.status = query.status;
-  if (query.hideTest) filter.provider = { $ne: "mock" };
+  if (query.hideTest) filter.provider = { $nin: TEST_PROVIDERS };
   if (query.q) {
     const number = orderNumber(query.q);
     if (number) filter.$expr = { $regexMatch: { input: { $toString: "$_id" }, regex: `${number}$`, options: "i" } };
@@ -174,7 +175,7 @@ async function rechargeRows(query: OrderQuery, skip: number, now: Date, canAct: 
       const tone: StatusTone = status === "paid" ? "ok" : status === "pending" ? "warn" : "bad";
       const text = status === "pending" ? (waitedMinutes >= 60 ? `Waiting ${Math.floor(waitedMinutes / 60)} h` : `Waiting ${waitedMinutes} min`) : status === "paid" ? "Paid" : status === "cancelled" ? "Cancelled" : status === "expired" ? "Expired" : "Failed";
       const balance = person ? await walletBalance(String(doc.userId)) : null;
-      const refundable = doc.status === "paid" && doc.provider !== "mock" ? await refundableCredits(doc) : 0;
+      const refundable = doc.status === "paid" && !isTestProvider(doc.provider) ? await refundableCredits(doc) : 0;
       const may = canAct ? actionsFor({ status: doc.status, provider: doc.provider }, refundable) : null;
       return {
         id,
@@ -182,7 +183,7 @@ async function rechargeRows(query: OrderQuery, skip: number, now: Date, canAct: 
         sub: `${(doc.credits ?? 0).toLocaleString("en-IN")} credits · ${doc.method === "crypto" ? "crypto" : "card"}`,
         statusText: text,
         statusTone: tone,
-        test: doc.provider === "mock",
+        test: isTestProvider(doc.provider),
         amount: rupees(doc.amount),
         who: person?.name ?? "Unknown",
         at: when(doc.createdAt),
@@ -192,7 +193,7 @@ async function rechargeRows(query: OrderQuery, skip: number, now: Date, canAct: 
           ["Amount", rupees(doc.amount)],
           ["Method", method],
           ["Status", text],
-          ["Payment", doc.provider === "mock" ? "Test payment. No money was taken." : "Real payment"],
+          ["Payment", isTestProvider(doc.provider) ? "Test payment. No money was taken." : "Real payment"],
         ] as [string, string][],
         receipt: `/admin/finance/receipt/${id}/`,
         act: may && (may.markPaid || may.markFailed || may.refund) ? { paymentId: id, credits: doc.credits ?? 0, ...may, refundable } : null,
@@ -372,6 +373,6 @@ export async function getReceipt(id: string, roles: readonly string[]): Promise<
     amount: rupees(doc.amount),
     credits: doc.credits ?? 0,
     status: statusOf(doc as never),
-    test: doc.provider === "mock",
+    test: isTestProvider(doc.provider),
   };
 }

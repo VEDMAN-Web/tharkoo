@@ -1,3 +1,4 @@
+import { TEST_PROVIDERS } from "@/server/billing/test-providers";
 import mongoose, { type Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { refreshPublicCache } from "@/lib/cache";
@@ -100,7 +101,7 @@ function rowOf(doc: ProductDoc): PlanRow {
 /** Credits added through test payments (provider "mock"), and the wallets that got them. Never real money. */
 export async function testCreditsFigure(): Promise<{ credits: number; wallets: number }> {
   await connectDb();
-  const rows = await Payment.find({ status: "paid", provider: "mock" }).select("credits userId").lean<{ credits?: number; userId: Types.ObjectId }[]>();
+  const rows = await Payment.find({ status: "paid", provider: { $in: TEST_PROVIDERS } }).select("credits userId").lean<{ credits?: number; userId: Types.ObjectId }[]>();
   return { credits: rows.reduce((sum, row) => sum + (row.credits ?? 0), 0), wallets: new Set(rows.map((row) => String(row.userId))).size };
 }
 

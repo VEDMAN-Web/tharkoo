@@ -1,3 +1,4 @@
+import { isTestProvider } from "@/server/billing/test-providers";
 import mongoose, { type Types } from "mongoose";
 import { connectDb } from "@/lib/db";
 import { can } from "@/lib/admin/perms";
@@ -115,5 +116,5 @@ export async function latestOrder(ownerId: string | null, roles: readonly string
   const words = status === "paid" ? "paid" : status === "pending" ? "waiting for the network" : status === "cancelled" ? "cancelled" : status === "expired" ? "expired" : "failed";
   const method = row.method === "crypto" ? `Crypto${row.coin ? ` ${row.coin}` : ""}` : "Card";
   const id = String(row._id);
-  return { id, no: receiptNo(id), text: `Order ${receiptNo(id)} · ${method} · ₹${Math.round(row.amount).toLocaleString("en-IN")} · ${words}${row.provider === "mock" ? " (test payment)" : ""}`, receipt: can(roles, "orders.view") ? `/admin/finance/receipt/${id}/` : null };
+  return { id, no: receiptNo(id), text: `Order ${receiptNo(id)} · ${method} · ₹${Math.round(row.amount).toLocaleString("en-IN")} · ${words}${isTestProvider(row.provider) ? " (test payment)" : ""}`, receipt: can(roles, "orders.view") ? `/admin/finance/receipt/${id}/` : null };
 }

@@ -1,7 +1,7 @@
 import { InternalError, PolicyViolationError } from "@/server/http";
 import { hmacSha256, randomToken, safeEqual } from "@/server/shared/crypto";
 
-export type PaymentProviderName = "mock" | "razorpay" | "passimpay";
+export type PaymentProviderName = "mock" | "razorpay" | "passimpay" | "cashfree" | "cashfree_test";
 
 export interface ProviderOrder {
   provider: PaymentProviderName;
@@ -29,7 +29,9 @@ export function isLiveKey(keyId: string) {
 }
 
 /** Builds a provider order. The Razorpay branch never opens a socket. */
-export function createCheckoutOrder(input: { amount: number; currency: string; receipt: string }): ProviderOrder {
+export function createCheckoutOrder(input: { amount: number; currency: string; receipt: string }, gateway?: "cashfree" | "cashfree_test"): ProviderOrder {
+  // Cashfree's order is created by startRecharge (a network call); our payment id is its order id.
+  if (gateway) return { provider: gateway, providerRef: input.receipt, request: { amount: input.amount, currency: input.currency, receipt: input.receipt } };
   if (paymentProvider() === "passimpay") {
     // H18.1: the invoice itself is created by startRecharge (it needs a network call); here only the reference is fixed.
     if (!livePaymentsAllowed()) throw new PolicyViolationError("Live payments are disabled");

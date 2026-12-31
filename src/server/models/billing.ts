@@ -51,6 +51,7 @@ export interface PaymentDoc {
   wallet?: "ad" | "call";
   custom?: boolean;
   returnTo?: string;
+  providerSessionId?: string;
   expiresAt?: Date;
   outcome?: "paid" | "cancelled" | "expired" | "failed";
   createdAt?: Date;
@@ -120,6 +121,8 @@ const paymentSchema = new Schema<PaymentDoc>(
     wallet: { type: String, enum: ["ad", "call"] },
     custom: { type: Boolean },
     returnTo: { type: String },
+    /** Cashfree's payment_session_id, which opens its checkout page. */
+    providerSessionId: { type: String },
     expiresAt: { type: Date },
     outcome: { type: String, enum: ["paid", "cancelled", "expired", "failed"] },
   },
