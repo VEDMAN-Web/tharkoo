@@ -6,6 +6,7 @@ import { can } from "@/lib/admin/perms";
 import { NotFoundError } from "@/server/http";
 import { getReviewDetail, listReviewTab, parseReviewQuery, type ReviewDetail } from "@/server/moderation/review";
 import { canOpenPath } from "@/lib/admin/screens";
+import { isEmergencyOn } from "@/server/settings/emergency";
 import { ReviewView } from "./_list/ReviewView";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     );
   }
   const params = await searchParams;
-  const list = await listReviewTab(identity.roles, parseReviewQuery(params));
+  // H28.2: with approval on, the ads waiting for it are what this screen opens on.
+  const approval = await isEmergencyOn("holdNewAds");
+  const list = await listReviewTab(identity.roles, parseReviewQuery(approval && !params.tab ? { ...params, tab: "held" } : params));
   const open = typeof params.open === "string" ? params.open : "";
   let detail: ReviewDetail | null = null;
   if (open) {
@@ -38,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   }
   return (
     <AdminShell title="Ads to review" hasHeader>
-      <ReviewView list={list} detail={detail} canSettings={canOpenPath(identity.roles, "/admin/settings/")} />
+      <ReviewView approval={approval} list={list} detail={detail} canSettings={canOpenPath(identity.roles, "/admin/settings/")} />
     </AdminShell>
   );
 }

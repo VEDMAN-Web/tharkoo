@@ -97,7 +97,7 @@ export async function listOwnCards(userId: string, query: { status?: string; gro
   const items = rows.map((row, index) => {
     const view = ownerView(row);
     const counts = view.slug ? byAd[view.slug] : undefined;
-    return { ...view, videoCallsEligible: topAds.has(String(row._id)), promotion: promotions.get(String(row._id)) ?? null, card: legacy[index], shown: { views: counts?.views ?? 0, clicks: counts?.clicks ?? 0 } };
+    return { ...view, videoCallsEligible: topAds.has(String(row._id)), promotion: promotions.get(String(row._id)) ?? null, rejectReason: row.status === "rejected" ? (row.review?.reason ?? null) : null, card: legacy[index], shown: { views: counts?.views ?? 0, clicks: counts?.clicks ?? 0 } };
   });
   const shown = Object.values(byAd);
   const totals = {

@@ -46,7 +46,9 @@ import { evaluatePublishGate } from "@/server/shared/publish-gate";
 import { postingPlanOf } from "@/server/billing/free-ads";
 import { readMoneySettings } from "@/server/billing/money-settings";
 import { chargePostingFee, refundPostingFee } from "@/server/billing/posting-fee";
-import { assertNotPaused, isEmergencyOn, isNewAccount } from "@/server/settings/emergency";
+import { approvalOn, contentMark, markForReview, needsNewLook } from "@/server/listings/approval";
+import { releaseHeldMedia } from "@/server/media/hold";
+import { assertNotPaused, isNewAccount } from "@/server/settings/emergency";
 import { walletBalance } from "@/server/billing/ledger";
 import { idCheckRequired } from "@/server/settings/id-check";
 import { toSlug } from "@/server/shared/slug";
@@ -183,8 +185,8 @@ function assertTransition(from: ListingStatus, to: ListingStatus) {
     pending: ["active", "rejected", "removed"],
     rejected: ["pending", "removed"],
     active: ["paused", "pending", "expired", "removed"],
-    paused: ["active", "removed"],
-    expired: ["active", "removed"],
+    paused: ["active", "pending", "removed"],
+    expired: ["active", "pending", "removed"],
     archived: ["removed"],
     removed: [],
     deleted: ["removed"],
@@ -519,6 +521,7 @@ export async function patchListing(
   const listing = await owned(id, userId);
   if (listing.status === "removed" || listing.status === "deleted") throw new ConflictError("Listing is removed");
   let sensitive = false;
+  const before = contentMark(listing);
   if (input.stage === "basics") sensitive = await applyBasics(listing, input);
   if (input.stage === "details") sensitive = await applyDetails(listing, input);
   if (input.stage === "photos") {
@@ -534,11 +537,16 @@ export async function patchListing(
   if (listing.status === "active") {
     // H7.121: a live ad stays live and indexed while its owner edits it. Every save runs the checks a publish runs, and a failure refuses the save.
     await assertLiveEdit(listing);
+    // H28.2: with approval on, changed words or new pictures wait for a person before the site shows them.
+    if (needsNewLook(before, contentMark(listing)) && (await approvalOn())) markForReview(listing);
+    // H28.3: approval is off (or was turned off while photos waited): what is on a live ad must be where visitors can see it.
+    if (listing.status === "active") await releaseHeldMedia(listing);
     await listing.save();
     if (sensitive) await writeVersion(listing, userId);
     const category = await requireCategory(listing.categoryId.toString());
     await revalidateListingPages(listing, category.slug);
   } else {
+    if (needsNewLook(before, contentMark(listing)) && (await approvalOn())) markForReview(listing);
     await listing.save();
   }
   await record(userId, "user", "listing.update", listing._id.toString(), requestId, { status: listing.status, stage: input.stage });
@@ -583,7 +591,9 @@ export async function submitListing(
   const wasPaused = listing.status === "paused";
   const wasLive = listing.status === "active";
   const isEdit = Boolean(listing.publishedAt) && (wasLive || wasPaused || listing.status === "pending");
-  if (!wasLive && !wasPaused) assertTransition(listing.status, "active");
+  // H28.2: with approval on, everything that is not live yet waits. A rejected ad always waits again, and an ad already waiting keeps waiting.
+  const held = !wasLive && !wasPaused && (listing.status === "rejected" || (await approvalOn()));
+  if (!wasLive && !wasPaused && !(held && listing.status === "pending")) assertTransition(listing.status, held ? "pending" : "active");
   if (!listing.title.trim() || !listing.cityId) {
     throw new ValidationError("Invalid request", { listing: ["Title and city are required"] });
   }
@@ -654,7 +664,6 @@ export async function submitListing(
   // H8.25: the emergency switches. They stop a NEW posting; saving an edit of a live ad is never blocked.
   if (!isEdit && isNewAccount(user.createdAt)) await assertNotPaused("pauseNewAccounts24h");
   if (!isEdit && fee > 0) await assertNotPaused("pausePaidPosting");
-  const held = !isEdit && !wasPaused && (await isEmergencyOn("holdNewAds"));
   // The weekly free limit only applies while Paid posting is off.
   if (!isEdit && !already && used >= limit && !money.paidPostingOn) {
     const retryAfter = Math.max(1, Math.ceil((weekStart().getTime() + 7 * 24 * 60 * 60 * 1000 - Date.now()) / 1000));
@@ -664,6 +673,8 @@ export async function submitListing(
     ? { charged: 0, balance: await walletBalance(userId), refId: null }
     : await chargePostingFee({ userId, listingId: listing._id.toString(), requestId });
   try {
+    // The time already waited is kept, so an edit does not send an ad to the back of the queue.
+    if (held && !(listing.status === "pending" && listing.review?.requestedAt)) listing.set("review", { requestedAt: new Date() });
     listing.status = wasPaused ? "paused" : held ? "pending" : "active";
     if (!wasPaused) listing.seoNoindex = false;
     // A held ad gets its publish date when someone approves it (moderation sets it then).
@@ -672,6 +683,7 @@ export async function submitListing(
     listing.attestations = { ...attestations, submittedAt: new Date().toISOString() };
     listing.markModified("attestations");
     if (!listing.slug) await assignSlug(listing);
+    if (listing.status === "active") await releaseHeldMedia(listing);
     await listing.save();
     await writeVersion(listing, userId);
   } catch (error) {
@@ -707,11 +719,15 @@ export async function resumeListing(id: string, userId: string, requestId: strin
   if (listing.expiresAt && listing.expiresAt.getTime() <= Date.now()) {
     throw new ConflictError("Listing is past expiry");
   }
-  listing.status = "active";
-  if (!listing.publishedAt) listing.publishedAt = new Date();
+  // H28.2: changed while it was paused, so a person looks at it first.
+  const wait = Boolean(listing.review?.requestedAt) && (await approvalOn());
+  listing.status = wait ? "pending" : "active";
+  if (wait) listing.set("review", { requestedAt: new Date() });
+  else if (!listing.publishedAt) listing.publishedAt = new Date();
+  if (!wait) await releaseHeldMedia(listing);
   await listing.save();
   await revalidateListingsById([String(listing._id)]);
-  await record(userId, "user", "listing.resume", listing._id.toString(), requestId, { status: "active" });
+  await record(userId, "user", "listing.resume", listing._id.toString(), requestId, { status: listing.status });
   return ownerView(listing);
 }
 
@@ -725,8 +741,11 @@ export async function renewListing(id: string, userId: string, requestId: string
   const base = Math.max(Date.now(), listing.expiresAt?.getTime() ?? 0);
   listing.expiresAt = new Date(base + (await adLifetimeMs()));
   if (listing.status === "expired") {
-    listing.status = "active";
-    if (!listing.publishedAt) listing.publishedAt = new Date();
+    const wait = Boolean(listing.review?.requestedAt) && (await approvalOn());
+    listing.status = wait ? "pending" : "active";
+    if (wait) listing.set("review", { requestedAt: new Date() });
+    else if (!listing.publishedAt) listing.publishedAt = new Date();
+    if (!wait) await releaseHeldMedia(listing);
   }
   await listing.save();
   await revalidateListingsById([String(listing._id)]);

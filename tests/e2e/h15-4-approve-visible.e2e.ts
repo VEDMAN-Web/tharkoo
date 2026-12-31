@@ -40,7 +40,7 @@ test.describe("H15.4 approve, remove and restore show at once", () => {
     await createJobAd(page, title, false);
 
     await page.goto("/admin/moderation/", { waitUntil: "networkidle" });
-    await page.getByRole("tab", { name: /Held by rules/ }).click();
+    await page.getByRole("tab", { name: /Waiting for approval/ }).click();
     await page.locator('[data-tk="server-table"] tr', { hasText: title }).getByRole("button", { name: "Approve", exact: true }).click();
     await expect.poll(async () => (await listingByTitle(title))?.status, { timeout: 20_000 }).toBe("active");
     const row = await listingByTitle(title);

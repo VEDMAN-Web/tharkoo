@@ -8,6 +8,7 @@ import { isStaffRole } from "@/server/auth/service";
 import { ForbiddenError, NotFoundError } from "@/server/http";
 import { MediaAsset, User } from "@/server/models";
 import { cloudinaryClient } from "@/server/media/client";
+import { heldUrl, isHeld, removeHeld } from "@/server/media/hold";
 import { AD_VIDEO_EAGER, VIDEO_HIDE_REPORTS, optionalCloudinary } from "@/server/media/config";
 import { VideoReport } from "@/server/reports/video-report";
 
@@ -32,6 +33,7 @@ export interface AdminVideoRow extends AdVideo {
 /** The public URL of a stored video and, on Cloudinary, its first-frame poster. */
 export function videoUrls(objectKey: string): { url: string; posterUrl: string | null } {
   if (objectKey.startsWith("/uploads/")) return { url: `/ad/video/${path.basename(objectKey)}`, posterUrl: null };
+  if (isHeld(objectKey)) return { url: heldUrl(objectKey), posterUrl: null };
   const env = optionalCloudinary();
   if (!env) return { url: "", posterUrl: null };
   const base = `https://res.cloudinary.com/${env.cloudName}/video/upload`;
@@ -144,6 +146,8 @@ export async function removeVideoAsAdmin(actor: { email: string; roles: string[]
   if (!asset) throw new NotFoundError("Video not found");
   if (asset.objectKey.startsWith("/uploads/")) {
     await unlink(path.join(process.cwd(), "public", "uploads", path.basename(asset.objectKey))).catch(() => undefined);
+  } else if (isHeld(asset.objectKey)) {
+    await removeHeld(asset._id.toString());
   } else {
     await cloudinaryClient().destroy(asset.objectKey, "upload", "video").catch(() => undefined);
   }

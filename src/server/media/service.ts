@@ -1,4 +1,4 @@
-import { mkdir, unlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import mongoose from "mongoose";
 import { connectDb } from "@/lib/db";
@@ -9,6 +9,9 @@ import { Listing, MediaAsset, User, type MediaAssetDoc } from "@/server/models";
 import { cloudinaryClient, type Delivery } from "@/server/media/client";
 import { csamScannerFromEnv, type CsamScanner } from "@/server/media/csam";
 import { AD_MEDIA_LIMIT_MESSAGE, AD_MEDIA_MAX, EAGER, ID_URL_TTL_SECONDS, AD_VIDEO_BAD_TYPE, AD_VIDEO_EAGER, AD_VIDEO_MAX_BYTES, AD_VIDEO_MAX_SECONDS, AD_VIDEO_NEEDS_DRAFT, AD_VIDEO_TOO_BIG, AD_VIDEO_TOO_LONG, AD_VIDEO_UNREADABLE, VIDEO_FORMAT_MIME, VIDEO_TYPES, UPLOAD_NEEDS_CLOUDINARY, onVercel, MAX_BYTES, ORPHAN_AGE_MS, STRIP_EXIF, cloudinaryEnv, optionalCloudinary } from "@/server/media/config";
+import { approvalOn, reviewAfterNewMedia } from "@/server/listings/approval";
+import { imageMatchesType } from "@/server/chat/image";
+import { HELD, PENDING_HELD, assertHeldRoom, heldFile, isHeld, removeHeld, writeHeld, writeHeldPiece } from "@/server/media/hold";
 import { adVideoCount, assertAdMediaRoom } from "@/server/media/limit";
 import { assertLocalVideoAllowed, markWatermarked, prepareLocalAdFile, watermarkTransformationFor } from "@/server/media/watermark";
 import { signUploadParams } from "@/server/media/sign";
@@ -69,6 +72,10 @@ export async function saveLocalMedia(
 ) {
   await connectDb();
   const asset = await loadOwned(mediaId, userId);
+  if (asset.objectKey.startsWith(PENDING_HELD)) {
+    if (file.data.length <= MAX_BYTES) await writeHeld(asset._id.toString(), file.data);
+    return finishHeld(userId, asset, file.data, requestId);
+  }
   if (asset.kind === "video") return saveLocalVideo(userId, asset, file, requestId);
   if (!ALLOWED.has(file.type) || file.data.length > MAX_BYTES) {
     asset.status = "rejected_policy";
@@ -102,9 +109,53 @@ export async function saveLocalMedia(
       { _id: asset.listingId, $or: [{ coverMediaId: { $exists: false } }, { coverMediaId: null }] },
       { $set: { coverMediaId: asset._id } },
     );
+    await reviewAfterNewMedia(asset.listingId, userId, requestId);
   }
   await record(userId, "media.complete", "media", asset._id.toString(), requestId, { status: "cleared", local: true });
   return { status: "cleared" as const, url: privateDoc ? null : asset.objectKey };
+}
+
+/** H28.3: one piece of a file that waits for approval. The last piece finishes the upload. */
+export async function saveHeldPiece(userId: string, mediaId: string, piece: { offset: number; total: number; data: Buffer }, requestId: string) {
+  await connectDb();
+  const asset = await loadOwned(mediaId, userId);
+  if (!asset.objectKey.startsWith(PENDING_HELD) || asset.status !== "uploaded") throw new NotFoundError("Upload was not found");
+  const max = asset.kind === "video" ? AD_VIDEO_MAX_BYTES : MAX_BYTES;
+  if (piece.total > max) throw new PolicyViolationError(asset.kind === "video" ? AD_VIDEO_TOO_BIG : "Only jpeg, png, and webp photos up to 8 MB are allowed");
+  const id = asset._id.toString();
+  if (!(await writeHeldPiece(id, piece))) return { status: "uploading" as const, received: piece.offset + piece.data.length };
+  return finishHeld(userId, asset, await readFile(heldFile(id)), requestId);
+}
+
+/** The same checks as for every other upload, on the file itself. What it is called or claims to be does not count. */
+async function finishHeld(userId: string, asset: InstanceType<typeof MediaAsset>, data: Buffer, requestId: string) {
+  const id = asset._id.toString();
+  const type = asset.contentType ?? "";
+  const video = asset.kind === "video";
+  // As on the photo account, a clip whose length cannot be read is let through (many phone clips); a known length over the limit is not.
+  const problem = video
+    ? (looksLikeVideo(data, type) ? videoProblem(type, data.length, videoSeconds(data, type) ?? undefined) : AD_VIDEO_UNREADABLE)
+    : !ALLOWED.has(type) || data.length > MAX_BYTES || !imageMatchesType(data, type) ? "Only jpeg, png, and webp photos up to 8 MB are allowed" : null;
+  const scan = problem ? { match: false } : await (scannerOverride ?? csamScannerFromEnv()).scan({ objectKey: `${HELD}${id}`, contentType: type, bytes: data.length });
+  if (problem || scan.match) {
+    await removeHeld(id);
+    asset.status = problem ? "rejected_policy" : "rejected_csam";
+    if (!problem) asset.csamMatch = { listId: (scan as { listId?: string }).listId, hitId: (scan as { hitId?: string }).hitId };
+    await asset.save();
+    throw new PolicyViolationError(problem ?? "Upload was rejected");
+  }
+  asset.bytes = data.length;
+  asset.objectKey = `${HELD}${id}`;
+  asset.status = "cleared";
+  asset.clearedAt = new Date();
+  await asset.save();
+  await record(userId, "media.complete", "media", id, requestId, { status: "cleared", held: true, kind: asset.kind });
+  if (video) await reviewAfterNewMedia(asset.listingId, userId, requestId);
+  return { status: "cleared" as const, url: null };
+}
+
+function looksLikeVideo(data: Buffer, type: string) {
+  return type === "video/webm" ? data.length > 4 && data.readUInt32BE(0) === 0x1a45dfa3 : data.length > 12 && data.toString("latin1", 4, 8) === "ftyp";
 }
 
 async function saveLocalVideo(
@@ -132,6 +183,7 @@ async function saveLocalVideo(
   asset.clearedAt = new Date();
   await asset.save();
   await record(userId, "media.complete", "media", asset._id.toString(), requestId, { status: "cleared", local: true, kind: "video" });
+  await reviewAfterNewMedia(asset.listingId, userId, requestId);
   return { status: "cleared" as const, url: asset.objectKey };
 }
 
@@ -180,6 +232,7 @@ async function completeVideo(userId: string, asset: InstanceType<typeof MediaAss
   asset.clearedAt = new Date();
   await asset.save();
   await record(userId, "media.complete", "media", asset._id.toString(), requestId, { status: "cleared", kind: "video" });
+  await reviewAfterNewMedia(asset.listingId, userId, requestId);
   return { status: "cleared" as const };
 }
 
@@ -190,9 +243,11 @@ export async function signMedia(
 ) {
   const env = optionalCloudinary();
   await connectDb();
+  // H28.3: while ads wait for approval, new ad photos and videos wait on our own disk too.
+  const hold = input.kind !== "id_document" && (await approvalOn());
   if (input.kind === "video") await assertVideoAllowed(userId, input);
-  else if (input.kind === "image" && HEIC.has(input.contentType) && !env) {
-    throw new PolicyViolationError("Use a JPG, PNG or WebP photo");
+  else if (input.kind === "image" && HEIC.has(input.contentType) && (hold || !env)) {
+    throw new PolicyViolationError("This photo is saved as HEIC, which we cannot open. Take a screenshot of it and add that instead.");
   } else if (!(ALLOWED.has(input.contentType) || (input.kind === "image" && HEIC.has(input.contentType))) || input.byteSize > MAX_BYTES) {
     throw new PolicyViolationError("Only jpeg, png, and webp photos up to 8 MB are allowed");
   }
@@ -202,6 +257,7 @@ export async function signMedia(
     await assertAdMediaRoom(listing._id);
   }
   if (!env && input.kind === "video") await assertLocalVideoAllowed();
+  if (hold) await assertHeldRoom(userId, input.byteSize);
   const created = await MediaAsset.create({
     ownerId: userId,
     listingId: listingId || undefined,
@@ -212,6 +268,23 @@ export async function signMedia(
     bytes: input.byteSize,
   });
   const publicId = created._id.toString();
+  if (hold && !onVercel()) {
+    created.objectKey = `${PENDING_HELD}${publicId}`;
+    await created.save();
+    await record(userId, "media.sign", "media", publicId, requestId, { kind: input.kind, held: true });
+    return {
+      mode: "held" as const,
+      timestamp: Math.floor(Date.now() / 1000),
+      signature: "held",
+      cloudName: "",
+      apiKey: "",
+      folder: "held",
+      mediaId: publicId,
+      params: {},
+      // A photo goes in one request, a video in pieces.
+      uploadUrl: input.kind === "video" ? `/api/media/held/${publicId}/` : "/api/media/local/",
+    };
+  }
   if (!env && onVercel()) {
     await created.deleteOne();
     throw new PolicyViolationError(UPLOAD_NEEDS_CLOUDINARY);
@@ -270,7 +343,7 @@ export async function signMedia(
 export async function completeMedia(userId: string, mediaId: string, requestId: string) {
   await connectDb();
   const asset = await loadOwned(mediaId, userId);
-  if (asset.objectKey.startsWith("/uploads/") || asset.objectKey.startsWith("private:")) {
+  if (asset.objectKey.startsWith("/uploads/") || asset.objectKey.startsWith("private:") || isHeld(asset.objectKey) || asset.objectKey.startsWith(PENDING_HELD)) {
     return { status: asset.status === "cleared" ? ("cleared" as const) : ("scanning" as const) };
   }
   if (asset.kind === "video") return completeVideo(userId, asset, requestId);
@@ -349,6 +422,7 @@ export async function deleteMedia(userId: string, mediaId: string, requestId: st
   if (asset.ownerId.toString() !== userId) throw new ForbiddenError("Not allowed");
   const stored = localFile(asset.objectKey);
   if (stored) await unlink(stored).catch(() => undefined);
+  else if (isHeld(asset.objectKey) || asset.objectKey.startsWith(PENDING_HELD)) await removeHeld(asset._id.toString());
   else await cloudinaryClient().destroy(asset.objectKey, deliveryType(asset.kind), asset.kind === "video" ? "video" : "image");
   asset.status = "deleted";
   await asset.save();
@@ -381,9 +455,11 @@ export async function reorderMedia(
   if (cover && !ids.includes(cover)) {
     throw new ValidationError("Invalid request", { coverId: ["Cover must be one of the photos"] });
   }
+  const had = new Set((listing.mediaIds ?? []).map(String));
   listing.mediaIds = ids.map((id) => new mongoose.Types.ObjectId(id));
   listing.coverMediaId = cover ? new mongoose.Types.ObjectId(cover) : undefined;
   await listing.save();
+  if (ids.some((id) => !had.has(id))) await reviewAfterNewMedia(listing._id, userId, requestId);
   await record(userId, "media.reorder", "listing", listing._id.toString(), requestId, { mediaIds: ids, coverMediaId: cover ?? null });
   return { mediaIds: ids, coverMediaId: cover ?? null };
 }
@@ -403,7 +479,8 @@ export async function sweepOrphans(options: { dryRun?: boolean; olderThanMs?: nu
   if (!options.dryRun) {
     const client = cloudinaryClient();
     for (const row of stale) {
-      await client.destroy(row.objectKey, deliveryType(row.kind));
+      if (row.objectKey.startsWith(PENDING_HELD)) await removeHeld(row._id.toString());
+      else await client.destroy(row.objectKey, deliveryType(row.kind));
       row.status = "deleted";
       await row.save();
     }

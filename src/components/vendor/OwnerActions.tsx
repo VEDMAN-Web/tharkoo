@@ -29,6 +29,7 @@ export function OwnerActions({
   videoCallsEligible = false,
   videoCallsOff = false,
   promotion = null,
+  rejectReason = null,
   onDone,
 }: {
   id: string;
@@ -40,6 +41,8 @@ export function OwnerActions({
   videoCallsOff?: boolean;
   /** A promotion running on this ad now (its plan name and when it ends). Shown as a label so the owner can see the ad is promoted. */
   promotion?: { name: string; endsAt: string } | null;
+  /** What the team wrote when this ad was not approved. */
+  rejectReason?: string | null;
   onDone: (message: string) => void | Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
@@ -61,9 +64,10 @@ export function OwnerActions({
     setBusy(true);
     const res = action === "delete"
       ? await api(`/api/listings/${id}`, { method: "DELETE" })
-      : await api(`/api/listings/${id}/${action}`, { method: "POST", body: "{}" });
+      : await api<{ status?: string }>(`/api/listings/${id}/${action}`, { method: "POST", body: "{}" });
     setBusy(false);
-    await onDone(res.ok ? LABEL_DONE[action] : friendlyError(res.error));
+    const waits = res.ok && (res.data as { status?: string } | undefined)?.status === "pending";
+    await onDone(res.ok ? (waits ? t("myads.review.waiting") : LABEL_DONE[action]) : friendlyError(res.error));
   }
 
   async function toggleCalls() {
@@ -89,6 +93,8 @@ export function OwnerActions({
   return (
     <div className="tkv-owner-buttons">
       {draft ? <p className="tkv-owner-note">Not live yet. Finish the steps to send it for review.</p> : null}
+      {status === "pending" ? <p className="tkv-owner-note" data-tk="review-note">{t("myads.review.waiting")}</p> : null}
+      {status === "rejected" && rejectReason ? <p className="tkv-owner-note" data-tk="reject-note">{t("myads.review.rejected", { reason: rejectReason })}</p> : null}
       {status === "active" && promotion ? (
         <p className="tkv-promo-chip" data-tk="promoted-chip">
           <span aria-hidden="true">★</span> {promotion.name} · ends {PROMO_DATE.format(new Date(promotion.endsAt))}
@@ -106,7 +112,7 @@ export function OwnerActions({
           <span>Video calls <span className="tkv-video-state">{callsOff ? "Off" : "On"}</span></span>
         </button>
       ) : null}
-      <Link href={draftPath(id)} className="tkv-mini">Edit</Link>
+      <Link href={draftPath(id)} className={status === "rejected" ? "tkv-mini tkv-mini-primary" : "tkv-mini"}>{status === "rejected" ? t("myads.review.fix") : "Edit"}</Link>
       {actions.map((action) =>
         action === "delete" ? (
           <button key={action} type="button" className={`tkv-mini ${confirming ? "tkv-mini-confirm" : "tkv-mini-quiet"}`} disabled={busy} onClick={tapDelete}>

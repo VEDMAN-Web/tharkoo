@@ -239,7 +239,7 @@ describe("the routes", () => {
     await topUp(user.id, 12);
     const res = await walletGet(new Request(`${origin}/api/wallet/posting-fee`, { headers: { origin, cookie } }));
     const body = (await res.json()) as { ok: boolean; data: Record<string, unknown> };
-    expect(body.data).toEqual({ fee: 30, balance: 12, after: 0, short: 18, enough: false, creditPriceInr: 10, mockPaymentsOn: true, paidPostingOn: true, postingFeeCredits: 30, free: false, adNumber: 1, freeAds: 0, freeLeft: 0 });
+    expect(body.data).toEqual({ fee: 30, balance: 12, after: 0, short: 18, enough: false, creditPriceInr: 10, mockPaymentsOn: true, paidPostingOn: true, postingFeeCredits: 30, free: false, adNumber: 1, freeAds: 0, freeLeft: 0, approval: false });
     expect(await postingFeeStatus(user.id)).toEqual(body.data);
   });
 

@@ -21,6 +21,7 @@ import type { CompanyDetails } from "@/lib/company";
 import { Header } from "./Header";
 import { HeaderNew } from "./HeaderNew";
 import { MainInner } from "./MainInner";
+import { MaintenancePopup } from "./MaintenancePopup";
 import { ScrollToTop } from "./ScrollToTop";
 import { SelectMenu } from "./SelectMenu";
 import { UrlPathProvider } from "./UrlPaths";
@@ -49,6 +50,8 @@ export type ChromeData = {
     analyticsId?: string;
     /** H17.13: show the small RTA link in the footer (the Settings switch; on by default). */
     rtaLabel?: boolean;
+    /** H28.1: the maintenance pop-up covers the page (Admin > Settings > Emergency switches). */
+    maintenance?: boolean;
     /** H25.4: the company line in the footer (Admin > Settings > Company details). */
     company?: CompanyDetails;
   };
@@ -96,7 +99,7 @@ export function PathChrome({ shell, paths, children }: { shell: ChromeData; path
       <SelectMenu />
       {path === "/" ? <JsonLd data={webPageNode({ name: site.name || "Tharkoo", path, siteName: site.name || "Tharkoo" })} /> : null}
       {newDesign ? (
-        <div className="tkn" data-design="new">
+        <div className="tkn" data-design="new" inert={site.maintenance && !toolPage ? true : undefined}>
           <HeaderNew siteName={siteName} logo={logos.light} shell={config} cities={cities} countries={countries} categories={categories} texts={texts} />
           <MainInner>{children}</MainInner>
           <FooterNew siteName={siteName} logo={logos.light} shell={config} categories={categories} rta={site.rtaLabel !== false} company={site.company} />
@@ -141,7 +144,8 @@ export function PathChrome({ shell, paths, children }: { shell: ChromeData; path
           />
         </>
       )}
-      {toolPage ? null : (
+      {site.maintenance && !toolPage ? <MaintenancePopup title={analyticsText("chrome.maintenance.title")} body={analyticsText("chrome.maintenance.body")} logo={logos.light} siteName={siteName} /> : null}
+      {toolPage || site.maintenance ? null : (
       <AgeGate
         brand="Tharkoo"
         title={content.age.title}
@@ -153,7 +157,7 @@ export function PathChrome({ shell, paths, children }: { shell: ChromeData; path
         noHref={safeHref(content.age.noHref) || "https://www.google.com"}
       />
       )}
-      {toolPage ? null : (
+      {toolPage || site.maintenance ? null : (
       <CookieBanner
         body={site.analyticsId ? analyticsText("cookie.analytics.body") : content.cookies.body}
         accept={site.analyticsId ? analyticsText("cookie.analytics.accept") : content.cookies.accept}

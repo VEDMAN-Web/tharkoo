@@ -6,8 +6,8 @@ import { connectDb } from "@/lib/db";
 import { AVATAR_MAX_BYTES, AVATAR_RULE, AVATAR_SIZE, AVATAR_TYPES } from "@/lib/ui/avatar";
 import { imageMatchesType } from "@/server/chat/image";
 import { ConflictError, ValidationError } from "@/server/http";
-import { cloudinaryClient, uploadToCloudinary } from "@/server/media/client";
-import { CLOUDINARY_FOLDER, UPLOAD_NEEDS_CLOUDINARY, onVercel, optionalCloudinary } from "@/server/media/config";
+import { cloudinaryClient } from "@/server/media/client";
+import { UPLOAD_NEEDS_CLOUDINARY, onVercel, optionalCloudinary } from "@/server/media/config";
 import { csamScannerFromEnv } from "@/server/media/csam";
 import { User } from "@/server/models";
 
@@ -37,13 +37,10 @@ async function removeStored(key: string | undefined) {
   }
 }
 
+/** H28.3: on our own server, never on the photo account: nobody checks a profile photo first, and one bad picture there blocks the photos of every ad. */
 async function store(webp: Buffer): Promise<{ url: string; key: string }> {
   // A new name every time, so a changed photo is never served from an old cache.
   const id = new mongoose.Types.ObjectId().toString();
-  if (optionalCloudinary()) {
-    const stored = await uploadToCloudinary(webp, { contentType: "image/webp", folder: `${CLOUDINARY_FOLDER}/avatars`, publicId: id });
-    return { url: stored.url, key: stored.publicId };
-  }
   if (onVercel()) throw new ConflictError(UPLOAD_NEEDS_CLOUDINARY);
   const dir = path.join(process.cwd(), "public", "uploads");
   await mkdir(dir, { recursive: true });
